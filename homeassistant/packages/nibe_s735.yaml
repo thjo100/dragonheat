@@ -103,7 +103,7 @@ template:
           {% elif is_state('binary_sensor.compressor_status_31101', 'on') %}Går
           {% elif states('sensor.alarm_number_31976') | int(0) != 0 %}Larm {{ states('sensor.alarm_number_31976') }}
           {% elif states('sensor.defrosting_eb100_ep14_31820') | int(0) != 0 %}Avfrostning
-          {% elif states('sensor.blocked_31133') | int(0) != 0 or states('sensor.blocked_compressors_32175') | int(0) != 0 %}Blockerad
+          {% elif states('sensor.blocked_31133') | int(0) != 0 %}Blockerad
           {% elif states('sensor.compressor_time_to_start_eb100_ep14_31531') | int(0) > 0 %}Väntar på omstart ({{ states('sensor.compressor_time_to_start_eb100_ep14_31531') }} min)
           {% elif is_state('sensor.priority_31029', 'OFF') %}Inget behov just nu
           {% elif states('number.degree_minutes_40012') | float(0) > -60 %}Inget behov (gradminuter {{ states('number.degree_minutes_40012') | int }})

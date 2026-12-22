@@ -9,6 +9,7 @@ Versionsnumret syns överst i appen. Samma nummer finns som tagg på imagen, så
   säkerhetskopieras först, och startar den nya versionen inte går skriptet tillbaka av sig självt.
 - Prototypen och koden som bygger den ligger i `prototyp/`.
 - Larmnummer 221 under en vanlig avfrostning ger inget larm, bara om det blir kvar.
+- Pumpens register för blockerade kompressorer används inte längre. Det visar 2 även vid normal drift och hade tystat larmet när kompressorn inte startar.
 - Sidan uppdateras direkt när du öppnar appen igen i mobilen.
 
 ## 0.2.0

@@ -118,6 +118,11 @@ def test_alarm_221_is_silent_during_a_normal_defrost(engine, clock):
     assert engine.notifier.sent == []
 
 
+def test_second_alarm_register_is_also_silent_during_defrost(engine, clock):
+    evaluate(engine, compressor_status=0, alarm_number=0, alarm_number_other=221, defrosting=1)
+    assert engine.notifier.sent == []
+
+
 def test_alarm_221_that_stays_is_reported(engine, clock):
     evaluate(engine, compressor_status=1, alarm_number=221, defrosting=0)
     clock.now += 3 * 60

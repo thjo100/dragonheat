@@ -36,7 +36,7 @@ den kan larma även när strömmen går.
 |---|---|
 | 30002, 30006, 30008, 31018, 30009, 30010, 30020, 30021, 30027 | Temperaturer |
 | 31101, 31047, 31049, 31029, 40012 | Kompressor på/av, frekvens, effekt, prioritet, gradminuter |
-| 31820, 31531, 31133, 32175 | Avfrostning, tid till omstart, blockering |
+| 31820, 31531, 31133 | Avfrostning, tid till omstart, blockering |
 | 31976, 32196, 30143 | Larm |
 | 31028, 32306 | Eltillsats, effekt just nu |
 | 40027, 40031, 40035, 40039, 40238, 40103 | Värmekurva, förskjutning, min/max fram, driftläge, max eltillsats |

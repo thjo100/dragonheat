@@ -96,7 +96,7 @@ def stop_reason(v: dict) -> str:
         return f"Larm {int(g('alarm_number'))}"
     if g("defrosting"):
         return "Avfrostning"
-    if g("blocked") or g("blocked_compressors"):
+    if g("blocked"):
         return "Blockerad"
     if (g("time_to_start") or 0) > 0:
         return f"Väntar på omstart ({int(g('time_to_start'))} min)"

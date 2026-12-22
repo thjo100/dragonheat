@@ -110,7 +110,6 @@ DASHBOARD: dict[str, int] = {
     "compressor_power": 31049,
     "compressor_accessible": 30594,
     "blocked": 31133,
-    "blocked_compressors": 32175,
     "add_heat_power": 31028,
     "add_heat_mode": 31030,
     "gp1_speed": 31103,

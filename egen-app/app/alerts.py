@@ -124,7 +124,7 @@ class AlertEngine:
         inverter = val("inverter_alarm") or 0
         fault = val("inverter_fault") or 0
         class1 = val("class1_alarm") or 0
-        if alarm != DEFROST_ALARM:
+        if DEFROST_ALARM not in (alarm, other):
             self.defrost_alarm_since = None
         else:
             self.defrost_alarm_since = self.defrost_alarm_since or now
@@ -133,7 +133,7 @@ class AlertEngine:
             total = (now - self.defrost_alarm_since) / 60
             outside = (now - max(self.defrost_alarm_since, self.defrost_seen)) / 60
             if total < DEFROST_MAX_MINUTES and outside < DEFROST_GRACE_MINUTES:
-                alarm = 0
+                alarm = 0 if alarm == DEFROST_ALARM else alarm
                 other = 0 if other == DEFROST_ALARM else other
         parts = []
         if alarm:
@@ -165,7 +165,8 @@ class AlertEngine:
             and (now - self.dm_below_since) / 60 >= self.cfg.compressor_idle_minutes
             and idle_min >= self.cfg.compressor_idle_minutes
         )
-        blocked = val("blocked") or val("blocked_compressors")
+        # 32175 (blockerade kompressorer) används inte: den riktiga pumpen visar 2 även när allt går normalt
+        blocked = val("blocked")
         extra = " Pumpen rapporterar att kompressorn är blockerad." if blocked else ""
         await self.set(
             "compressor_idle", should, "critical", "Kompressorn står still trots värmebehov",

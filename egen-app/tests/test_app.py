@@ -85,3 +85,26 @@ def test_write_disabled_without_password(start):
     app = start(password="")
     r = httpx.post(f"{app.url}/api/registers/40027", json={"value": 8, "password": ""})
     assert r.status_code == 403
+
+
+def test_garage_temperatures_are_shown_and_stored(start):
+    app = start(garage=16)
+    s = wait_status(app, lambda s: s["garage"] and s["garage"]["sensors"]["garage_return"]["value"])
+    sensors = {k: v["value"] for k, v in s["garage"]["sensors"].items()}
+    assert sensors["garage_supply"] > sensors["garage_return"] > sensors["garage_air"] > 15
+    assert s["garage"]["heat_reaches_floor"] is True
+    assert httpx.get(f"{app.url}/api/history?keys=garage_air").json()["garage_air"]
+
+
+def test_frost_alarm_works_when_the_pump_is_dead(start):
+    app = start(garage=3, garage_config="delay_minutes = 0.05\nlost_minutes = 0.1\n")
+    s = wait_status(app, lambda s: "garage_freeze" in codes(s))
+    assert "garage_cold" not in codes(s)  # ett larm räcker
+    stop(app.pump)  # stänger både pumpen och modulerna
+    s = wait_status(app, lambda s: {"comm_lost", "garage_air_lost", "garage_floor_lost"} <= codes(s), timeout=60)
+    assert "garage_freeze" in codes(s)  # larmet släpper inte bara för att givaren tystnar
+
+
+def test_garage_is_hidden_until_configured(start):
+    s = wait_status(start(), lambda s: s["online"])
+    assert s["garage"] is None

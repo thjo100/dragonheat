@@ -35,6 +35,10 @@ class Store:
         cur = self.db.execute("SELECT ts, value FROM samples WHERE key=? AND ts>=? ORDER BY ts", (key, int(since)))
         return cur.fetchall()
 
+    def lowest(self, key: str, hours: float = 24) -> float | None:
+        cur = self.db.execute("SELECT MIN(value) FROM samples WHERE key=? AND ts>=?", (key, int(time.time() - hours * 3600)))
+        return cur.fetchone()[0]
+
     def add_event(self, level: str, code: str, message: str) -> None:
         self.db.execute("INSERT INTO events VALUES (?,?,?,?)", (int(time.time()), level, code, message))
         self.db.commit()

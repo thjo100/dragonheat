@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from .alerts import AlertEngine, Notifier
 from .config import load_config
 from .energy import EnergyMeter
+from .garage import Garage
 from .modbus_client import NibeModbus, PumpError
 from .registers import DASHBOARD, PRIORITY_SV, SETTINGS, load_registers
 from .store import Store
@@ -31,6 +32,8 @@ energy = EnergyMeter(store.db, cfg.price_per_kwh)
 pump = NibeModbus(cfg.host, cfg.port, cfg.unit_id, cfg.word_order)
 notifier = Notifier(cfg)
 engine = AlertEngine(cfg, store, notifier)
+garage = Garage(cfg, engine)
+GARAGE_KEYS = [s[0] for s in garage.sensors]
 
 class CompressorTracker:
     """Håller koll på när kompressorn startar och stannar."""
@@ -177,11 +180,22 @@ async def poller() -> None:
         await asyncio.sleep(cfg.poll_seconds)
 
 
+async def garage_poller() -> None:
+    """Egen slinga, så att fryslarmet fungerar även när pumpen inte svarar."""
+    while garage.enabled:
+        try:
+            store.add_samples(await garage.poll())
+        except Exception:
+            log.exception("Garagets avläsning misslyckades")
+        await asyncio.sleep(max(cfg.poll_seconds, 1))
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    task = asyncio.create_task(poller())
+    tasks = [asyncio.create_task(poller()), asyncio.create_task(garage_poller())]
     yield
-    task.cancel()
+    for task in tasks:
+        task.cancel()
     pump.close()
 
 
@@ -206,6 +220,7 @@ async def status():
         **state,
         "alerts": [a.__dict__ for a in engine.active.values()],
         "compressor": comp.summary(),
+        "garage": {**garage.summary(), "lowest_24h": store.lowest("garage_air")} if garage.enabled else None,
         "word_order": pump.word_order,
         "write_enabled": bool(cfg.write_password),
         "settings": [
@@ -217,7 +232,7 @@ async def status():
 
 @app.get("/api/history")
 async def history(keys: str, hours: float = 24):
-    return {k: store.history(k, hours) for k in keys.split(",") if k in DASHBOARD or k == "compressor_on"}
+    return {k: store.history(k, hours) for k in keys.split(",") if k in DASHBOARD or k in GARAGE_KEYS or k == "compressor_on"}
 
 
 @app.get("/api/energy")

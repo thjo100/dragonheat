@@ -34,8 +34,11 @@ av en löst säkring. Flera larm täcker varandra:
 | **Kompressorn står still trots värmebehov** | Gradminuterna är under −400 och kompressorn har inte gått på 30 minuter. Fångar fallet där pumpen lever men kompressorn inte kan starta. |
 | **Kompressorn startar inte** | Pumpen begär start men kompressorn har inte kommit igång på 20 minuter. Varning, eftersom registret för begärd frekvens inte är kontrollerat mot en riktig S735. |
 | **Pumpen visar larm** | Pumpens eget larmnummer, inverterlarm eller klass 1-larm. |
-| **Låg framledning / retur** | Framledning under 18 °C eller retur under 15 °C när det är kallare än +5 ute. Det är det närmaste en frysvakt för garaget man kommer utan en egen givare där. |
+| **Låg framledning / retur** | Framledning under 18 °C eller retur under 15 °C när det är kallare än +5 ute. |
 | **Lågt varmvatten** | Varmvatten topp under 35 °C. |
+| **Frysrisk i garaget** | Luften vid porten har varit under 5 °C i 30 minuter. Kräver Shelly-modulen, se *Garaget*. |
+| **Kallt i garaget** | Samma givare, under 10 °C i 30 minuter. |
+| **Garagets givare svarar inte** | En givare har varit tyst i 15 minuter, till exempel vid strömavbrott i garaget. |
 | **Eltillsatsen går** | Information (går att stänga av). |
 
 Du får ett meddelande när larmet börjar och ett när det är över. Ett larm som pågår påminner var 2:a timme.
@@ -67,6 +70,22 @@ Två saker behöver kontrolleras mot den riktiga pumpen: att energiloggen finns 
 elpatronens el redan ingår i "förbrukad energi för värme". Appen räknar med att den **inte** ingår och
 visar en jämförelse mot summerad effekt under *Energi*. Ligger den tydligt över 100 % de dygn då
 elpatronen gått räknas elen troligen dubbelt.
+
+## Garaget (två Shelly Pill)
+
+Den ena modulen sitter vid porten med en givare i luften och ger fryslarm. Den andra sitter vid shunten med
+två givare på golvvärmens framledning och retur, efter shunten, och visar bara om värmen når fram.
+Appen läser dem direkt över wifi, skilt från pumpen, så fryslarmet fungerar även när pumpen är död.
+Värdena skickas aldrig till pumpen.
+
+1. Anslut modulerna till wifi med Shellys app och ge dem fasta IP-adresser i routern.
+2. Ställ in modulernas kringutrustning på *OneWire (DS18B20)* och lägg till givarna.
+3. Fyll i `air_host` och `floor_host` under `[garage]` i `config.toml` och starta om appen.
+4. Håll i en av rörgivarna en stund och se vilket värde som stiger. Är framledning och retur ombytta,
+   sätt `supply_id` och `return_id`. Givarnas nummer syns på `http://<modulens-ip>/rpc/Shelly.GetStatus`
+   som `temperature:<nummer>`.
+5. Prova larmet: sätt `warn_c` över garagets temperatur och `delay_minutes = 1`, starta om, vänta på notisen
+   och ställ tillbaka.
 
 ## Steg 1: Slå på Modbus i pumpen
 
@@ -172,6 +191,7 @@ venv/bin/python simulator.py                    # normal drift, port 5020
 venv/bin/python simulator.py --fault start      # kompressorn startar inte, till exempel löst säkring
 venv/bin/python simulator.py --fault compressor # kompressorn står still med värmebehov
 venv/bin/python simulator.py --fault cycle      # kompressorn går av och på var 20:e sekund
+venv/bin/python simulator.py --shelly-port 5080 --garage 3   # kallt garage, moduler på port 5080 och 5081
 venv/bin/python simulator.py --fault alarm      # pumpen visar ett larm
 venv/bin/python simulator.py --fault readonly   # pumpen står i "Endast läsning av Modbus"
 ```
@@ -210,6 +230,7 @@ app/modbus_client.py  läsning och skrivning över Modbus TCP
 app/registers.py      vilka register som visas och vilka inställningar som har egna reglage
 app/alerts.py         larmregler, ntfy och heartbeat
 app/energy.py         el per timme och dygn, COP
+app/garage.py         garagets givare och fryslarm
 app/store.py          historik i SQLite
 app/static/           själva appen (en sida)
 simulator.py          låtsaspump för test

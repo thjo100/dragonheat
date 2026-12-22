@@ -1,12 +1,14 @@
 """En låtsas-S735 för att prova appen utan riktig pump.
 
     python simulator.py            # startar på port 5020
+    python simulator.py --shelly-port 5080   # även garagets två Shelly Pill, på port 5080 och 5081
     python simulator.py --fault start   # kompressorn får inte ström, till exempel löst säkring
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import math
 import random
 import struct
@@ -86,6 +88,8 @@ async def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=5020)
     ap.add_argument("--fault", choices=["none", "start", "compressor", "alarm", "cycle", "readonly"], default="none")
+    ap.add_argument("--shelly-port", type=int, default=0)
+    ap.add_argument("--garage", type=float, default=16.0, help="lufttemperatur vid porten")
     a = ap.parse_args()
     sim = Sim(a.fault)
 
@@ -97,8 +101,30 @@ async def main():
     asyncio.create_task(ticker())
     server = await asyncio.start_server(lambda r, w: handle(sim, r, w), "0.0.0.0", a.port)
     print(f"Simulerad S735 på port {a.port} (fel: {a.fault})")
+    if a.shelly_port:
+        air, floor = {100: a.garage}, {100: 27.5, 101: 23.0}
+        for port, temps in ((a.shelly_port, air), (a.shelly_port + 1, floor)):
+            await asyncio.start_server(lambda r, w, t=temps: shelly(t, r, w), "0.0.0.0", port)
     async with server:
         await server.serve_forever()
+
+
+async def shelly(temps: dict[int, float], reader, writer):
+    """Svarar på alla frågor som Shelly.GetStatus på en Shelly Pill med DS18B20-givare."""
+    try:
+        await reader.readuntil(b"\r\n\r\n")
+        status = {"pill:0": {}, "sys": {"uptime": 1000}}
+        for i, t in temps.items():
+            t = round(t + random.uniform(-0.1, 0.1), 1)
+            status[f"temperature:{i}"] = {"id": i, "tC": t, "tF": round(t * 1.8 + 32, 1)}
+        body = json.dumps(status).encode()
+        writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n"
+                     + f"Content-Length: {len(body)}\r\n\r\n".encode() + body)
+        await writer.drain()
+    except (asyncio.IncompleteReadError, ConnectionError):
+        pass
+    finally:
+        writer.close()
 
 
 async def handle(sim: Sim, reader, writer):

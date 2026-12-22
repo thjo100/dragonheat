@@ -27,6 +27,16 @@ class Config:
     notify_add_heat: bool = True
     repeat_minutes: int = 120
     price_per_kwh: float = 0.0
+    garage_air_host: str = ""
+    garage_floor_host: str = ""
+    garage_air_id: int = 0
+    garage_supply_id: int = 0
+    garage_return_id: int = 0
+    garage_password: str = ""
+    garage_warn_c: float = 10.0
+    garage_critical_c: float = 5.0
+    garage_delay_minutes: float = 30
+    garage_lost_minutes: float = 15
     db_path: str = "data/nibe.db"
 
 
@@ -48,5 +58,6 @@ def load_config(path: str | None = None) -> Config:
         heartbeat_url=n.get("heartbeat_url", ""),
         price_per_kwh=float(c.get("energy", {}).get("price_per_kwh", 0)),
         db_path=os.environ.get("NIBE_DB", c.get("db_path", "data/nibe.db")),
+        **{f"garage_{k}": v for k, v in c.get("garage", {}).items() if f"garage_{k}" in Config.__dataclass_fields__},
         **{k: a[k] for k in a if k in Config.__dataclass_fields__},
     )

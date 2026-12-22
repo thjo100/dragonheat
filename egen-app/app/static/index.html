@@ -106,6 +106,7 @@
     <div class="state"><span class="dot" id="dot"></span><div><b id="stateText">Hämtar data…</b><span class="sub" id="stateSub"></span></div></div>
     <div id="alerts"></div>
     <div id="cop"></div>
+    <div id="garageBox" class="hidden"><h2>Garaget</h2><dl class="facts" id="garage"></dl><p class="sub" id="garageNote" style="margin-top:10px"></p></div>
     <h2>Just nu</h2><dl class="facts" id="now"></dl>
     <h2>Kompressorn</h2><dl class="facts" id="comp"></dl>
     <h2>Temperaturer</h2><dl class="facts" id="temps"></dl>
@@ -218,6 +219,7 @@ function renderToday() {
     ['COP just nu', S.live?.cop, '', `Uppskattat, cirka ${fmt(S.live?.heat_kw)} kW värme`],
     ['Gradminuter', val('degree_minutes'), '', `Elpatronen startar när underskottet blir för stort`, 0],
   ]);
+  renderGarage();
   const c = S.compressor || {};
   facts('#comp', [
     ['Frekvens', val('compressor_freq'), 'Hz', '', 0],
@@ -244,6 +246,14 @@ function renderToday() {
     ['Starter', st, '', st > 0 && has(h) ? `${fmt(h / st)} h drift per start` : '', 0], ['Elpatron', val('runtime_add_heat'), 'h'],
     ['Värme från kompressorn', val('heat_total_comp'), 'kWh', '', 0], ['Varmvatten från kompressorn', val('hw_total_comp'), 'kWh', '', 0],
   ]);
+}
+
+function renderGarage() {
+  const g = S.garage; $('#garageBox').classList.toggle('hidden', !g); if (!g) return;
+  const row = (k, label, note) => { const s = g.sensors[k]; if (!s) return [label]; return has(s.value) ? [label, s.value, '°C', note] : [label, 'Svarar inte', '', s.seen ? `Senast ${fmt(s.last)} °C, ${new Date(s.seen * 1000).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Har inte svarat än']; };
+  facts('#garage', [row('garage_air', 'Luften vid porten', has(g.lowest_24h) ? `Lägst senaste dygnet ${fmt(g.lowest_24h)} °C` : ''),
+    row('garage_supply', 'Golvvärme, framledning', g.heat_reaches_floor === true ? 'Värmen når fram' : g.heat_reaches_floor === false ? 'Ingen tydlig värme just nu' : ''), row('garage_return', 'Golvvärme, retur')]);
+  $('#garageNote').textContent = g.sensors.garage_air ? `Varning under ${fmt(g.warn_c)} °C och frysrisk under ${fmt(g.critical_c)} °C, när det har varat i ${fmt(g.delay_minutes)} minuter.` : 'Inget fryslarm, eftersom givaren vid porten inte är inlagd.';
 }
 
 // ---------- el och COP ----------
@@ -303,6 +313,7 @@ const CHARTS = [
   ['Värmesystemet', '°C', 1, [['supply', 'Framledning', 'var(--heat)'], ['return', 'Retur', 'var(--water)'], ['calc_supply', 'Beräknad', 'var(--add)']]],
   ['Utetemperatur', '°C', 1, [['outdoor', 'Ute', 'var(--water)']]],
   ['Rum och frånluft', '°C', 1, [['room', 'Rum', 'var(--heat)'], ['exhaust_air', 'Frånluft', 'var(--water)']]],
+  ['Garaget', '°C', 1, [['garage_supply', 'Golvvärme fram', 'var(--heat)'], ['garage_air', 'Luft', 'var(--water)'], ['garage_return', 'Golvvärme retur', 'var(--add)']]],
   ['Varmvatten', '°C', 1, [['hw_top', 'Topp', 'var(--heat)'], ['hw_charge', 'Laddning', 'var(--water)']]],
   ['Kompressorfrekvens', 'Hz', 0, [['compressor_freq', 'Frekvens', 'var(--heat)']]],
   ['Gradminuter', '', 0, [['degree_minutes', 'Gradminuter', 'var(--heat)']]],

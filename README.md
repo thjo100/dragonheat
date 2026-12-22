@@ -6,10 +6,10 @@ Här finns två alternativ. Välj ett av dem:
 | Mapp | Vad | Passar när |
 |---|---|---|
 | [`homeassistant/`](homeassistant) | Paket med larm och en färdig panel till Home Assistant | Du vill ha det vanligaste upplägget, med mobilapp och notiser inbyggt. **Rekommenderas.** |
-| [`egen-app/`](egen-app) | Fristående webbapp i Python med el per dygn, COP, historik, larm och simulerad pump | Du vill äga hela koden och slippa Home Assistant |
+| [`egen-app/`](egen-app) | Fristående webbapp i Python med el per dygn, COP, fryslarm för garaget, historik, larm och simulerad pump | Du vill äga hela koden och slippa Home Assistant |
 
 Båda larmar om pumpen slutar svara, om kompressorn står still trots värmebehov och om pumpen själv larmar.
-El per dygn och COP finns bara i den egna appen. Installationen står i respektive mapp.
+El per dygn, COP och garagets fryslarm finns bara i den egna appen. Installationen står i respektive mapp.
 
 **Status:** testat mot en simulerad pump, ännu inte mot en riktig S735.
 

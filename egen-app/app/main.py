@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from . import __version__
 from .alerts import AlertEngine, Notifier
 from .config import load_config
 from .energy import EnergyMeter
@@ -25,6 +26,7 @@ from .store import Store
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("nibe")
 
+COMMIT = os.environ.get("NIBE_COMMIT", "")[:7]
 cfg = load_config()
 REGS = load_registers()
 store = Store(cfg.db_path)
@@ -192,6 +194,8 @@ async def garage_poller() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    log.info("Version %s %s", __version__, COMMIT)
+    store.note_version(__version__)
     tasks = [asyncio.create_task(poller()), asyncio.create_task(garage_poller())]
     yield
     for task in tasks:
@@ -199,7 +203,7 @@ async def lifespan(_app: FastAPI):
     pump.close()
 
 
-app = FastAPI(title="Nibe S735", lifespan=lifespan)
+app = FastAPI(title="Nibe S735", version=__version__, lifespan=lifespan)
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
@@ -214,10 +218,17 @@ async def manifest():
     return FileResponse(os.path.join(STATIC, "manifest.webmanifest"), media_type="application/manifest+json")
 
 
+@app.get("/api/version")
+async def version():
+    return {"version": __version__, "commit": COMMIT}
+
+
 @app.get("/api/status")
 async def status():
     return {
         **state,
+        "version": __version__,
+        "commit": COMMIT,
         "alerts": [a.__dict__ for a in engine.active.values()],
         "compressor": comp.summary(),
         "garage": {**garage.summary(), "lowest_24h": store.lowest("garage_air")} if garage.enabled else None,

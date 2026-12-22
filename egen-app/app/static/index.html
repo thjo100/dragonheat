@@ -22,7 +22,7 @@
   .wrap { max-width: 1080px; margin: 0 auto; padding-inline: 16px; }
   .top { background: var(--top); color: var(--top-ink); }
   header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 16px; }
-  h1 { margin: 0; font-size: 20px; } header small { color: var(--top-muted); font-size: 13px; text-align: right; }
+  h1 { margin: 0; font-size: 20px; } h1 span { font-size: 14px; font-weight: 400; color: var(--top-muted); white-space: nowrap; } header small { color: var(--top-muted); font-size: 13px; text-align: right; }
   nav { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding-block: 8px 0; }
   nav button { border: 0; background: none; color: var(--top-muted); padding: 10px 12px; min-height: 44px; font: inherit; cursor: pointer; white-space: nowrap; border-radius: 8px 8px 0 0; flex: none; }
   nav button[aria-selected=true] { background: var(--bg); color: var(--ink); font-weight: 600; }
@@ -85,13 +85,12 @@
   .toast { position: fixed; bottom: 16px; left: 16px; right: 16px; margin: auto; max-width: 480px; background: var(--ink); color: var(--bg); padding: 12px 16px; border-radius: 10px; }
   dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--ink); max-width: 380px; width: 90%; }
   dialog::backdrop { background: #0008; }
-  .scan td:first-child { width: 38%; }
-  a { color: var(--accent); }
+ 
 </style>
 </head>
 <body>
 <div class="top"><div class="wrap">
-  <header><h1>Värmepumpen</h1><small id="updated" role="status">Ansluter…</small></header>
+  <header><h1>Värmepumpen <span id="version"></span></h1><small id="updated" role="status">Ansluter…</small></header>
   <nav id="tabs" role="tablist">
     <button role="tab" data-tab="overview" aria-selected="true">Idag</button>
     <button role="tab" data-tab="energy" aria-selected="false">El och COP</button>
@@ -203,6 +202,7 @@ function renderToday() {
   const doing = { 20: 'varmvatten', 30: 'värme' }[S.values.priority?.raw];
   $('#stateText').textContent = !S.updated && !S.error ? 'Hämtar data…' : !online ? 'Pumpen svarar inte' : on ? `Kompressorn går${doing ? ' och gör ' + doing : ''}` : add ? 'Kompressorn står still, elpatronen går' : 'Kompressorn står still';
   $('#stateSub').textContent = !online ? (S.error || '') : on ? `Igång i ${span(S.compressor.state_minutes)}${add ? ', elpatronen hjälper till med ' + fmt(val('add_heat_power')) + ' kW' : ''}` : `${S.reason}. Avstängd i ${span(S.compressor?.state_minutes)}`;
+  $('#version').textContent = S.version ? 'v' + S.version : ''; $('#version').title = S.commit ? 'Kod: ' + S.commit : '';
   $('#updated').textContent = S.updated ? 'Uppdaterad ' + new Date(S.updated * 1000).toLocaleTimeString('sv-SE') : 'Ingen data än';
   $('#alerts').innerHTML = S.alerts.map(a => `<div class="alert ${esc(a.level)}"><b>${esc(a.title)}</b><div>${esc(a.message)}</div><div class="sub">Sedan ${new Date(a.since * 1000).toLocaleString('sv-SE')}</div></div>`).join('');
 
@@ -448,6 +448,8 @@ async function refresh() {
 }
 refresh();
 setInterval(refresh, 15000);
+// Mobilen pausar sidan i bakgrunden, så hämta nytt direkt när den öppnas igen
+document.addEventListener('visibilitychange', () => document.hidden || refresh());
 }
 </script>
 </body>

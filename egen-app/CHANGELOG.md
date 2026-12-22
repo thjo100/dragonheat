@@ -1,0 +1,21 @@
+# Versioner
+
+Versionsnumret syns överst i appen. Samma nummer finns som tagg på imagen, så det går att gå tillbaka.
+
+## 0.3.0
+
+- Versionsnumret visas i appen, i händelseloggen vid uppgradering och på `/api/version`.
+- `uppgradera.sh`: uppgradera eller gå tillbaka med ett kommando, även från en annan dator. Historiken
+  säkerhetskopieras först, och startar den nya versionen inte går skriptet tillbaka av sig självt.
+- Prototypen och koden som bygger den ligger i `prototyp/`.
+- Sidan uppdateras direkt när du öppnar appen igen i mobilen.
+
+## 0.2.0
+
+- El per dygn och timme, COP, kostnad och CSV-export.
+- Garagets temperaturer från två Shelly Pill, med fryslarm.
+- Larm när kompressorn inte startar. Fasströmkännarna borttagna.
+
+## 0.1.0
+
+- Första versionen: övervakning, larm, grafer och inställningar över Modbus TCP.

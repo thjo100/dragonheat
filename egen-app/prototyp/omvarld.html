@@ -1,0 +1,25 @@
+  <section id="scan" class="hidden">
+    <h2>Det här går att få ut av en S735-7</h2>
+    <p>Läget den 22 december 2026. Inget är provat mot din pump ännu.</p>
+    <h2>Mjukvaran</h2>
+    <p><b>Senaste versionen är 4.15.12, från 11 december 2026.</b> Den rättar fel som kom med 4.15.9 för vissa utomhusenheter, så den är inte viktig för just S735. De här ändringarna är de som kan röra dig:</p>
+    <table class="scan"><thead><tr><th>Version</th><th>Vad som ändrats</th></tr></thead><tbody>
+      <tr><td>4.14.6, 19 okt 2026</td><td>Rättar larm 562 som kunde lösa ut felaktigt</td></tr>
+      <tr><td>4.13.12, 7 sep 2026</td><td>Stöd för shuntstyrd tillsats och Smart Energy Source</td></tr>
+      <tr><td>4.12.6, 15 juni 2026</td><td>Bättre hantering av längsta avfrostningstid, minskar risken för larm 555</td></tr>
+      <tr><td>4.11.5, 19 maj 2026</td><td>Rättar Modbus-register som saknades när listan exporterades i meny 7.5.9</td></tr>
+      <tr><td>4.6.4, 10 nov 2025</td><td>Förbättrade beräkningar i energiloggen, som COP bygger på</td></tr>
+      <tr><td>4.2.4, 30 apr 2025</td><td>Rumstemperatur (BT50) kan skickas in över Modbus</td></tr>
+    </tbody></table>
+    <h2>Vad COP kan jämföras med</h2>
+    <p>Nibes produktblad för S735-7 anger COP mellan 2,55 och 5,19. Det låga värdet gäller full effekt och 45 graders framledning, det höga lägsta effekt och 35 grader. Årsvärdet (SCOP) för kallt klimat är 4,75 vid 35 grader och 3,81 vid 55. Med element i Luleå är det lägre årsvärdet den rimligare jämförelsen.</p>
+    <h2>Mer som går att bygga</h2>
+    <table class="scan"><thead><tr><th>Funktion</th><th>Vad som krävs</th></tr></thead><tbody>
+      <tr><td><b>Rumstemperatur till pumpen</b></td><td>En trådlös givare inne i huset till Raspberry Pi:n, inte garagets. Slås på i meny 7.5.9.2, Modbus ext. givaringångar</td></tr>
+      <tr><td><b>Styra framledningen från appen</b></td><td>Meny 7.5.9.1, Modbus ext. beräknad framledning. Kräver ett säkert läge om appen stannar</td></tr>
+      <tr><td><b>Anpassa efter elpriset</b></td><td>Pumpens egen Smart prisanpassning går att slå på från appen, eller så styr appen själv</td></tr>
+      <tr><td><b>Ström per fas</b></td><td>Nibes strömkännare, eller en avläsare i elmätarens HAN-port som visar husets tre faser</td></tr>
+    </tbody></table>
+    <h2>Källor</h2>
+    <p><a href="https://www.nibe.eu/webdav/files/myuplink_changelog/nibe-n.pdf">Nibes ändringslogg för S-serien</a><br><a href="https://assetstore.nibe.se/hcms/v2.3/entity/document/879681/storage/ODc5NjgxLzAvbWFzdGVy">Produktblad S735</a><br><a href="https://github.com/yozik04/nibe">Registerlistan för S735</a><br><a href="https://community.home-assistant.io/t/how-do-i-config-modbus-tcp-for-nibe-s1255/353874?page=7">Användares erfarenheter av energiloggen</a></p>
+  </section>

@@ -115,21 +115,41 @@ git clone https://github.com/thjo100/dragonheat.git
 cd dragonheat/egen-app
 cp config.example.toml config.toml
 nano config.toml          # fyll i pumpens IP och gärna ntfy och heartbeat
-docker compose pull
-docker compose up -d
+./uppgradera.sh           # hämtar och startar senaste versionen
 ```
 
 Öppna sedan `http://<datorns-ip>:8080` i mobilen.
 
-Uppdatera till senaste versionen:
-
-```bash
-git pull && docker compose pull && docker compose up -d
-```
-
-Vill du köra en egen ändring utan att gå via GitHub: `docker compose up -d --build`.
+Versionsnumret syns överst i appen. Vill du köra en egen ändring utan att gå via GitHub:
+`docker compose -f compose.yml -f compose.bygg.yml up -d --build`.
 
 `config.toml` och `data/` ligger i `.gitignore` och hamnar aldrig på GitHub.
+
+### Uppgradera från en annan dator
+
+Raspberry Pi:n behöver SSH påslaget (väljs i Raspberry Pi Imager när kortet skrivs). Användaren ska få köra
+Docker: `sudo usermod -aG docker $USER` på Pi:n en gång, och logga sedan in på nytt.
+
+Från Windows (PowerShell), Mac eller Linux på samma nätverk:
+
+```bash
+ssh pi@raspberrypi.local dragonheat/egen-app/uppgradera.sh          # senaste versionen
+ssh pi@raspberrypi.local dragonheat/egen-app/uppgradera.sh 0.3.0    # gå till en viss version och stanna där
+```
+
+Byt `pi@raspberrypi.local` mot ditt användarnamn och Pi:ns namn eller IP-adress. Versionerna och vad som är
+nytt står i [CHANGELOG.md](CHANGELOG.md). Inget uppgraderas av sig självt.
+
+Så här skyddas dina uppgifter:
+
+- `config.toml` och `data/` ligger på Pi:n utanför containern och följer med både framåt och bakåt.
+- Historiken kopieras till `data/backup/` före varje byte. De fem senaste kopiorna sparas.
+- Startar den nya versionen inte går skriptet tillbaka till den som kördes innan.
+- Kopiorna ligger på samma minneskort. Hämta en till din dator ibland:
+  `scp -r pi@raspberrypi.local:dragonheat/egen-app/data/backup .`
+
+Behöver du läsa tillbaka en kopia: `docker compose down`, lägg kopian som `data/nibe.db`, ta bort
+`data/nibe.db-wal` och `data/nibe.db-shm` om de finns, och kör `docker compose up -d` (med `sudo` för filerna).
 
 ### Utan Docker (Raspberry Pi OS, Debian, Ubuntu)
 
@@ -206,7 +226,21 @@ ruff check .
 pytest
 ```
 
-Testerna startar den simulerade pumpen och appen på riktigt. GitHub Actions kör dem vid varje ändring.
+`tests/test_units.py`, `test_energy.py`, `test_garage.py` och `test_alerts.py` är enhetstester utan nätverk.
+`.github/upgrade-test.sh` provar uppgradering, återgång och en trasig version med riktiga containrar.
+Övriga tester startar den simulerade pumpen och appen på riktigt. GitHub Actions kör dem vid varje ändring.
+
+## Ge ut en ny version
+
+1. Höj `__version__` i `app/__init__.py` och skriv vad som är nytt överst i `CHANGELOG.md`. Ett test kontrollerar att de stämmer överens.
+2. Slå ihop till `main`. Är kontrollerna gröna publiceras imagen som både `latest` och versionsnumret.
+
+Ett publicerat versionsnummer ändras aldrig. Utan höjt nummer flyttas bara `latest`.
+
+## Prototypen
+
+`prototyp/varmepumpen.html` är hela appen i en fil med påhittade värden. Öppna den i en webbläsare.
+Den byggs av samma `index.html` som appen: `python prototyp/bygg.py`. Kör om det när du ändrat sidan.
 
 ## Teknisk information
 
@@ -232,7 +266,10 @@ app/alerts.py         larmregler, ntfy och heartbeat
 app/energy.py         el per timme och dygn, COP
 app/garage.py         garagets givare och fryslarm
 app/store.py          historik i SQLite
+app/backup.py         säkerhetskopia av historiken
 app/static/           själva appen (en sida)
+prototyp/             prototypen och koden som bygger den
+uppgradera.sh         uppgradera eller gå tillbaka
 simulator.py          låtsaspump för test
 config.example.toml   alla inställningar med förklaringar
 ```

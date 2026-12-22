@@ -1,7 +1,7 @@
+# Versionen styrs av NIBE_VERSION i filen .env, som uppgradera.sh sköter. Utan .env körs den senaste.
 services:
   nibe:
-    image: ghcr.io/thjo100/dragonheat:latest
-    build: .
+    image: ${NIBE_IMAGE:-ghcr.io/thjo100/dragonheat}:${NIBE_VERSION:-latest}
     container_name: nibe
     restart: unless-stopped
     ports:

@@ -37,7 +37,7 @@ jobs:
           cache-dependency-path: egen-app/requirements*.txt
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
-      - run: pytest -v
+      - run: pytest -v --cov=app --cov-report=term
 
   homeassistant:
     name: Home Assistant-paketet
@@ -55,7 +55,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - run: docker build -t dragonheat egen-app
+      - run: docker build -t dragonheat -t dragonheat:test --build-arg COMMIT=${{ github.sha }} egen-app
       - name: Kör appen mot den simulerade pumpen
         run: |
           printf '[pump]\nhost = "127.0.0.1"\nport = 5020\npoll_seconds = 2\n' > /tmp/config.toml
@@ -68,6 +68,10 @@ jobs:
           docker logs pump
           docker logs nibe
           exit 1
+      - name: Prova uppgradering, återgång och en trasig version
+        run: |
+          docker rm -f pump nibe
+          .github/upgrade-test.sh
 
   publish:
     name: Publicera image
@@ -87,18 +91,34 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # Ett versionsnummer pekar alltid på samma image. Glömde man höja numret flyttas bara latest.
+      - id: version
+        working-directory: egen-app
+        run: |
+          v=$(python3 -c "import app; print(app.__version__)")
+          echo "number=$v" >> "$GITHUB_OUTPUT"
+          if out=$(docker buildx imagetools inspect "ghcr.io/${{ github.repository }}:$v" 2>&1); then
+            echo "Version $v finns redan. Höj numret i egen-app/app/__init__.py för att ge ut en ny." >> "$GITHUB_STEP_SUMMARY"
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          elif grep -qi 'not found' <<< "$out"; then
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "$out" && exit 1
+          fi
       - id: meta
         uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=raw,value=latest
+            type=raw,value=${{ steps.version.outputs.number }},enable=${{ steps.version.outputs.new }}
             type=sha
       - uses: docker/build-push-action@v7
         with:
           context: egen-app
           platforms: linux/amd64,linux/arm64
           push: true
+          build-args: COMMIT=${{ github.sha }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha

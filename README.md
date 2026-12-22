@@ -19,10 +19,10 @@ Vid varje ändring och pull request ([`ci.yml`](.github/workflows/ci.yml)):
 
 - **Egen app:** kodkontroll och tester mot den simulerade pumpen, bland annat en kompressor som inte startar, och av COP-beräkningen.
 - **Home Assistant:** en riktig Home Assistant kontrollerar att paketet går att ladda.
-- **Docker:** imagen byggs och startas mot den simulerade pumpen.
+- **Docker:** imagen byggs och startas mot den simulerade pumpen, och uppgradering och återgång provas.
 
-På `main` publiceras dessutom `ghcr.io/thjo100/dragonheat:latest` för Raspberry Pi (64-bitars) och vanlig
-PC, om alla kontroller är gröna. Inget installeras automatiskt på Raspberry Pi:n, du uppdaterar när du vill.
+På `main` publiceras dessutom `ghcr.io/thjo100/dragonheat`, som `latest` och med versionsnummer,
+för Raspberry Pi (64-bitars) och vanlig PC, om alla kontroller är gröna. Inget installeras automatiskt på Raspberry Pi:n, du uppdaterar när du vill.
 
 Dependabot föreslår uppdateringar av beroenden en gång i månaden.
 

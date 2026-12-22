@@ -16,7 +16,7 @@ spec.loader.exec_module(bygg)
 
 def test_prototype_answers_like_the_real_app(start):
     app = start(garage=16)
-    real = wait_status(app, lambda s: s["garage"] and s["garage"]["lowest_24h"] and s["live"] and s["version"])
+    real = wait_status(app, lambda s: s["garage"] and s["garage"]["lowest_24h"] and s.get("live") and s["version"])
     fake = bygg.data()
     assert real["version"] == fake["status"]["version"] == __version__
     assert set(fake["status"]) == set(real)

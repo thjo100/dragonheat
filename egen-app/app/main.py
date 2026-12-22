@@ -288,6 +288,9 @@ async def write_register(number: int, body: WriteBody, request: Request):
         new = await pump.read(reg)
     except PumpError as exc:
         raise HTTPException(400, str(exc)) from exc
+    for key, num in DASHBOARD.items():  # visa det nya värdet direkt, utan att vänta på nästa avläsning
+        if num == number and key in state["values"]:
+            state["values"][key].update(new)
     msg = f"{reg.title} ({number}): {old['value']} -> {new['value']} (från {request.client.host if request.client else '?'})"
     store.add_event("change", "write", msg)
     log.info("Skrev %s", msg)

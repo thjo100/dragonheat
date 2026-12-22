@@ -71,12 +71,14 @@ def test_dead_pump_raises_alert(start):
 
 def test_write_setting(start):
     app = start()
+    wait_status(app, lambda s: s["online"])
     url = f"{app.url}/api/registers/40027"
     assert httpx.post(url, json={"value": 8, "password": "fel"}).status_code == 401
     assert httpx.post(url, json={"value": 99, "password": PASSWORD}).status_code == 400
     assert httpx.get(url).json()["value"] == 7
     assert httpx.post(url, json={"value": 8, "password": PASSWORD}).json()["value"] == 8
     assert httpx.get(url).json()["value"] == 8
+    assert httpx.get(f"{app.url}/api/status").json()["values"]["heat_curve"]["value"] == 8
 
 
 def test_write_disabled_without_password(start):

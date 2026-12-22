@@ -1,7 +1,6 @@
-# Värmepumpen – egen app för Nibe S735 via Modbus TCP (prototyp 2)
+# Värmepumpen: den fullständiga guiden
 
-Vill du hellre köra Home Assistant (det vanligaste för Nibe), se mappen [`homeassistant`](../homeassistant).
-Den här appen är alternativet med egen kod.
+Skärmbilder och en kort översikt finns på [första sidan](../README.md).
 
 En liten app som läser av din Nibe S735 över det lokala nätverket, visar allt på en webbsida
 som fungerar som app i mobilen, sparar historik och skickar push-larm till mobilen när något är fel.
@@ -32,8 +31,8 @@ av en löst säkring. Flera larm täcker varandra:
 |---|---|
 | **Värmepumpen svarar inte** | Pumpen har slutat svara 3 gånger i rad (cirka 1,5 min). Händer om fasen som matar styrningen försvinner, eller vid strömavbrott. |
 | **Kompressorn står still trots värmebehov** | Gradminuterna är under −400 och kompressorn har inte gått på 30 minuter. Fångar fallet där pumpen lever men kompressorn inte kan starta. |
-| **Kompressorn startar inte** | Pumpen begär start men kompressorn har inte kommit igång på 20 minuter. Varning, eftersom registret för begärd frekvens inte är kontrollerat mot en riktig S735. |
-| **Pumpen visar larm** | Pumpens eget larmnummer, inverterlarm eller klass 1-larm. |
+| **Kompressorn startar inte** | Pumpen begär start men kompressorn har inte kommit igång på 20 minuter. Varning. |
+| **Pumpen visar larm** | Pumpens eget larmnummer, inverterlarm eller klass 1-larm. Nummer 221 visas vid varje avfrostning och larmar bara om det blir kvar. |
 | **Låg framledning / retur** | Framledning under 18 °C eller retur under 15 °C när det är kallare än +5 ute. |
 | **Lågt varmvatten** | Varmvatten topp under 35 °C. |
 | **Frysrisk i garaget** | Luften vid porten har varit under 5 °C i 30 minuter. Kräver Shelly-modulen, se *Garaget*. |
@@ -66,10 +65,9 @@ Alla gränser går att ändra i `config.toml`.
 Loggen gäller "senaste timmen". Appen läser den en gång i timmen, tio minuter över, så att inget räknas dubbelt.
 Är appen avstängd en timme saknas den timmen, och appen gissar inte.
 
-Två saker behöver kontrolleras mot den riktiga pumpen: att energiloggen finns i registren, och om
-elpatronens el redan ingår i "förbrukad energi för värme". Appen räknar med att den **inte** ingår och
-visar en jämförelse mot summerad effekt under *Energi*. Ligger den tydligt över 100 % de dygn då
-elpatronen gått räknas elen troligen dubbelt.
+Energiloggen finns i en riktig S735-7, och där ingår elpatronens el **inte** i "förbrukad energi för värme".
+Det är ännu inte klarlagt om elpatronens värme ingår i den avgivna värmen. Gör den det visar appen för hög COP
+de timmar elpatronen har gått.
 
 ## Garaget (två Shelly Pill)
 
@@ -244,7 +242,7 @@ Den byggs av samma `index.html` som appen: `python prototyp/bygg.py`. Kör om de
 
 ## Teknisk information
 
-- Registerlistan kommer från Python-paketet [`nibe`](https://github.com/yozik04/nibe), som även Home Assistant använder.
+- Registerlistan kommer från Python-paketet [`nibe`](https://github.com/yozik04/nibe).
 - Register 3xxxx läses som input registers (funktion 4), 4xxxx som holding registers (funktion 3, skrivs med funktion 16).
   Modbus-adressen är numret minus 30001 respektive 40001.
 - 32-bitarsvärden: S-serien skickar det låga ordet först vid läsning. Appen kontrollerar det automatiskt
@@ -254,7 +252,7 @@ Den byggs av samma `index.html` som appen: `python prototyp/bygg.py`. Kör om de
 - Historiken sparas i SQLite (`data/nibe.db`) och rensas efter 400 dagar. Energin per timme sparas för alltid.
 - API: `/api/status`, `/api/history?keys=supply,return&hours=24`, `/api/energy?days=30`, `/api/energy/2026-12-22`,
   `/api/energy.csv`, `/api/events`, `/api/registers?q=...`,
-  `/api/registers/{nr}` (GET läser, POST skriver). Bra om du vill koppla in Home Assistant eller något annat senare.
+  `/api/registers/{nr}` (GET läser, POST skriver).
 
 ## Filer
 

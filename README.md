@@ -1,32 +1,103 @@
 # Dragonheat
 
-Övervakning och styrning av en frånluftsvärmepump Nibe S735 över Modbus TCP i det lokala nätverket.
-Här finns två alternativ. Välj ett av dem:
+En egen app som håller koll på en frånluftsvärmepump Nibe S735. Den visar om kompressorn går, hur mycket el
+pumpen drar per dygn och vilken COP den har, och den larmar i mobilen när något är fel, till exempel en löst
+säkring eller ett garage som håller på att bli för kallt.
 
-| Mapp | Vad | Passar när |
+Appen pratar direkt med pumpen i hemmets nätverk, utan molntjänst, och körs på en Raspberry Pi.
+
+![El per dygn och COP på en dator](bilder/dator-el.png)
+
+*Bilderna visar appen med påhittade mätvärden.*
+
+## Så ser den ut i mobilen
+
+| Idag | El och COP | Styrning |
 |---|---|---|
-| [`homeassistant/`](homeassistant) | Paket med larm och en färdig panel till Home Assistant | Du vill ha det vanligaste upplägget, med mobilapp och notiser inbyggt. **Rekommenderas.** |
-| [`egen-app/`](egen-app) | Fristående webbapp i Python med el per dygn, COP, fryslarm för garaget, historik, larm och simulerad pump | Du vill äga hela koden och slippa Home Assistant |
+| ![Dagens COP, el och garagets temperaturer](bilder/mobil-idag.png) | ![El per dygn](bilder/mobil-el.png) | ![Värmekurva och framledning](bilder/mobil-styrning.png) |
 
-Båda larmar om pumpen slutar svara, om kompressorn står still trots värmebehov och om pumpen själv larmar.
-El per dygn, COP och garagets fryslarm finns bara i den egna appen. Installationen står i respektive mapp.
+**När något är fel** står det överst i appen, och du får en notis:
 
-**Status:** testat mot en simulerad pump, ännu inte mot en riktig S735.
+| Frysrisk i garaget | Kompressorn står still | Pumpen svarar inte |
+|---|---|---|
+| ![Larm om frysrisk i garaget](bilder/mobil-frysrisk.png) | ![Larm om att kompressorn står still](bilder/mobil-kompressor.png) | ![Larm om att pumpen inte svarar](bilder/mobil-svarar-inte.png) |
 
-## Vad GitHub Actions gör
+Vill du klicka runt själv? Ladda ner [prototypen](egen-app/prototyp/varmepumpen.html) och öppna den i en webbläsare.
 
-Vid varje ändring och pull request ([`ci.yml`](.github/workflows/ci.yml)):
+## Vad den gör
 
-- **Egen app:** kodkontroll och tester mot den simulerade pumpen, bland annat en kompressor som inte startar, och av COP-beräkningen.
-- **Home Assistant:** en riktig Home Assistant kontrollerar att paketet går att ladda.
-- **Docker:** imagen byggs och startas mot den simulerade pumpen, och uppgradering och återgång provas.
+- **Kompressorn:** går den, hur länge har den gått eller stått still, och varför står den still?
+- **El per dygn och timme**, uppdelat på värme, varmvatten och elpatron, med kostnad om du anger elpriset.
+- **COP** per timme, dygn och period, för värme och varmvatten var för sig.
+- **Garaget:** temperaturen vid porten och i golvvärmen, med fryslarm. Mäts av två Shelly-moduler, skilt från pumpen.
+- **Grafer** från 6 timmar till en månad, och export till Excel (CSV).
+- **Styrning** av värmekurva, framledning, varmvatten och ventilation. Avstängt tills du själv slår på det.
+- **Larm i mobilen** via ntfy, och ett separat larm om appen, strömmen eller nätet dör.
 
-På `main` publiceras dessutom `ghcr.io/thjo100/dragonheat`, som `latest` och med versionsnummer,
-för Raspberry Pi (64-bitars) och vanlig PC, om alla kontroller är gröna. Inget installeras automatiskt på Raspberry Pi:n, du uppdaterar när du vill.
+![Grafer över eleffekt och värmesystemet](bilder/dator-grafer.png)
 
-Dependabot föreslår uppdateringar av beroenden en gång i månaden.
+## Så hänger det ihop
+
+```mermaid
+flowchart LR
+    P["Nibe S735"] -- "Modbus TCP" --> A
+    S1["Shelly vid porten"] -- wifi --> A
+    S2["Shelly vid shunten"] -- wifi --> A
+    A["Raspberry Pi<br>appen i en container"] --> M["Mobil och dator<br>i hemmets nätverk"]
+    A -- "larm via ntfy" --> N["Notis i mobilen"]
+    A -- "livstecken" --> H["healthchecks.io<br>larmar om appen tystnar"]
+```
+
+## Kom igång
+
+Du behöver en Raspberry Pi (64-bitars system) med Docker och git i samma nätverk som pumpen.
+
+1. Slå på Modbus TCP/IP i pumpens meny 7.5.9 och låt *Endast läsning av Modbus* vara på.
+2. Ge pumpen en fast IP-adress i routern.
+3. Installera appen på Raspberry Pi:n:
+
+   ```bash
+   git clone https://github.com/thjo100/dragonheat.git
+   cd dragonheat/egen-app
+   cp config.example.toml config.toml
+   nano config.toml     # fyll i pumpens IP-adress
+   ./uppgradera.sh
+   ```
+
+4. Öppna `http://<raspberryns-ip>:8080` i mobilen och lägg till sidan på hemskärmen.
+
+Larm i mobilen, garagets moduler och installation utan Docker beskrivs i [den fullständiga guiden](egen-app/README.md).
+
+### Uppgradera från en annan dator
+
+```bash
+ssh pi@raspberrypi.local dragonheat/egen-app/uppgradera.sh          # senaste versionen
+ssh pi@raspberrypi.local dragonheat/egen-app/uppgradera.sh 0.3.0    # en viss version
+```
+
+Inställningar och historik ligger kvar, och historiken säkerhetskopieras först. Startar den nya versionen inte
+går den tillbaka till den förra. Versionsnumret syns överst i appen, och nyheterna står i
+[CHANGELOG](egen-app/CHANGELOG.md).
+
+## Status
+
+| Del | Läge |
+|---|---|
+| Läsa av pumpen | 41 register lästa från en riktig S735-7 med ett separat testskript. Värdena stämmer med appens tolkning. |
+| Hela appen | Testad mot en simulerad pump, ännu inte körd mot den riktiga |
+| Garagets moduler | Testat mot simulerade moduler |
+| Ändra inställningar | Testat mot en simulerad pump |
+
+## För dig som utvecklar
+
+Python med FastAPI, historik i SQLite och en webbsida utan ramverk. Koden ligger i [`egen-app/`](egen-app).
+Där finns också en simulerad pump, så allt går att köra utan att ha en riktig.
+
+[GitHub Actions](.github/workflows/ci.yml) kör kodkontroll, enhetstester och tester av hela appen vid varje ändring,
+och provar uppgradering och återgång med riktiga containrar. När en ändring kommer in i `main` och allt är grönt
+publiceras `ghcr.io/thjo100/dragonheat` för Raspberry Pi och vanlig PC. Inget installeras av sig självt hemma.
 
 ## Säkerhet
 
-Repot är publikt. Lägg aldrig in `config.toml`, `secrets.yaml`, ntfy-ämne, healthchecks-adress eller lösenord.
-Öppna aldrig port 502 eller 8080 mot internet.
+- Öppna aldrig port 502 eller 8080 mot internet. Använd till exempel Tailscale för att nå appen utifrån.
+- Repot är publikt. Lägg aldrig in `config.toml`, ntfy-ämne, healthchecks-adress eller lösenord.

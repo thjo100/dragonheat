@@ -114,7 +114,8 @@ DASHBOARD: dict[str, int] = {
     "add_heat_mode": 31030,
     "gp1_speed": 31103,
     "charge_pump_speed": 31065,
-    "fan_speed": 31975,
+    "exhaust_fan": 32134,        # frånluftsfläkten i procent (31975 är 0 på en riktig S735)
+    "compressor_max": 31043,     # högsta frekvens pumpen tillåter just nu
     "frost_protection": 31019,
     "more_hot_water_status": 31079,
     "defrosting": 31820,         # avfrostning (EB100-EP14)
@@ -145,7 +146,8 @@ DASHBOARD: dict[str, int] = {
     "hw_total_comp": 31584,
     "heat_total_all": 31578,     # samma, inklusive eltillsats
     "hw_total_all": 31576,
-    "energy_total": 32181,
+    "produced_total": 33822,     # pumpens egna totaler sedan start, elpatronen inräknad
+    "consumed_total": 33824,
     "runtime_compressor": 31088,
     "runtime_compressor_hw": 31092,
     "runtime_add_heat": 31026,

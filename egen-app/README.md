@@ -38,6 +38,7 @@ av en löst säkring. Flera larm täcker varandra:
 | **Frysrisk i garaget** | Luften vid porten har varit under 5 °C i 30 minuter. Kräver Shelly-modulen, se *Garaget*. |
 | **Kallt i garaget** | Samma givare, under 10 °C i 30 minuter. |
 | **Garagets givare svarar inte** | En givare har varit tyst i 15 minuter, till exempel vid strömavbrott i garaget. |
+| **Dags att titta på luftfiltret** | Information. Luftflödet, räknat per procent fläktfart, har de senaste tre dygnen varit minst 15 % lägre än det bästa dygnet. |
 | **Eltillsatsen går** | Information (går att stänga av). |
 
 Du får ett meddelande när larmet börjar och ett när det är över. Ett larm som pågår påminner var 2:a timme.
@@ -60,14 +61,14 @@ Alla gränser går att ändra i `config.toml`.
 | Avgiven värme | Energiloggen, register 32284–32286 | Pumpens egen beräkning |
 | COP per timme, dygn och period | Avgiven värme delat med el, ur energiloggen | Så bra som loggen är |
 | El under pågående timme | Aktuell effekt (32306), summerad av appen | Uppskattning, byts mot loggen när timmen är slut |
+| COP sedan start | Pumpens egna totaler, register 33822 och 33824 | Pumpens egen beräkning, elpatronen inräknad |
 | COP just nu | Flöde × temperaturlyft delat med kompressorns effekt | Uppskattning. Kräver att pumpen redovisar flödet (BF1) |
 
 Loggen gäller "senaste timmen". Appen läser den en gång i timmen, tio minuter över, så att inget räknas dubbelt.
 Är appen avstängd en timme saknas den timmen, och appen gissar inte.
 
-Energiloggen finns i en riktig S735-7, och där ingår elpatronens el **inte** i "förbrukad energi för värme".
-Det är ännu inte klarlagt om elpatronens värme ingår i den avgivna värmen. Gör den det visar appen för hög COP
-de timmar elpatronen har gått.
+Pumpen räknar in elpatronens värme i den producerade värmen, men inte elpatronens el i den förbrukade.
+Appen drar därför av elpatronens värme, så att COP gäller själva värmepumpen. *COP med elpatron* visar helheten.
 
 ## Garaget (två Shelly Pill)
 
@@ -263,6 +264,7 @@ app/registers.py      vilka register som visas och vilka inställningar som har 
 app/alerts.py         larmregler, ntfy och heartbeat
 app/energy.py         el per timme och dygn, COP
 app/garage.py         garagets givare och fryslarm
+app/airflow.py        påminnelse om luftfiltret
 app/store.py          historik i SQLite
 app/backup.py         säkerhetskopia av historiken
 app/static/           själva appen (en sida)

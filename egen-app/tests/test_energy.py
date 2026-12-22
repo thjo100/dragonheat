@@ -30,8 +30,9 @@ def test_full_day_with_log(meter):
     assert d["logged_hours"] == 24
     assert d["total"] == pytest.approx(24 * 1.8, abs=0.05)
     assert d["add"] == pytest.approx(24 * 0.6, abs=0.05)
-    assert d["cop"] == 3.0 and d["cop_heat"] == 3.0 and d["cop_hw"] == 3.0
-    assert d["cop_system"] == 2.33  # (3,6 + 0,6) / (1,2 + 0,6)
+    # Elpatronens 0,5 och 0,1 kWh ingår i pumpens producerade värme och ska inte ge kompressorn beröm
+    assert d["cop"] == 2.5 and d["cop_heat"] == 2.5 and d["cop_hw"] == 2.5
+    assert d["cop_system"] == 2.0  # 3,6 / (1,2 + 0,6)
     assert d["cost"] == pytest.approx(86.4, abs=0.1)
     assert d["check"] == pytest.approx(1.0, abs=0.02)
     assert d["outdoor"] == -10.0
@@ -70,4 +71,12 @@ def test_days_list_has_no_leading_empty_days(meter):
     run(meter, 1, 2.5)
     result = meter.days(30, today=DAY)
     assert [d["date"] for d in result["days"]] == ["2026-01-15"]
-    assert result["period"]["cop"] == 3.0
+    assert result["period"]["cop"] == 2.5
+
+
+def test_real_hour_with_immersion_heater(meter):
+    """Riktig S735-7, 2026-12-22 kl. 21-22, med elpatron och avfrostning."""
+    log = {"log_heat_out": 5.59, "log_hw_out": 0, "log_heat_in": 1.76, "log_hw_in": 0, "log_heat_add": 1.46, "log_hw_add": 0}
+    run(meter, 0, 0.5, log=log)
+    d = meter.summarize(meter._rows(START - 3600, START))
+    assert (d["cop"], d["cop_system"], d["heat_out"]) == (2.35, 1.74, 4.13)

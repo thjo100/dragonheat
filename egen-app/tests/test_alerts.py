@@ -104,3 +104,34 @@ def test_example_config_loads(monkeypatch):
     monkeypatch.delenv("NIBE_DB", raising=False)
     cfg = load_config(str(ROOT / "config.example.toml"))
     assert cfg.write_password == "" and cfg.ntfy_topic == "" and cfg.heartbeat_url == ""
+
+
+def test_alarm_221_is_silent_during_a_normal_defrost(engine, clock):
+    defrost = {"compressor_status": 0, "alarm_number": 221, "defrosting": 1, "degree_minutes": -780}
+    evaluate(engine, **defrost)
+    clock.now += 10 * 60
+    evaluate(engine, **defrost)
+    clock.now += 30
+    evaluate(engine, **(defrost | {"defrosting": 0}))  # numret ligger kvar en avläsning till
+    clock.now += 30
+    evaluate(engine, compressor_status=1, alarm_number=0, defrosting=0, degree_minutes=-789)
+    assert engine.notifier.sent == []
+
+
+def test_alarm_221_that_stays_is_reported(engine, clock):
+    evaluate(engine, compressor_status=1, alarm_number=221, defrosting=0)
+    clock.now += 3 * 60
+    evaluate(engine, compressor_status=1, alarm_number=221, defrosting=0)
+    assert "pump_alarm" in engine.active
+
+
+def test_defrost_that_never_ends_is_reported(engine, clock):
+    for _ in range(4):
+        evaluate(engine, compressor_status=0, alarm_number=221, defrosting=1)
+        clock.now += 10 * 60
+    assert "pump_alarm" in engine.active
+
+
+def test_other_alarms_during_defrost_are_reported_at_once(engine, clock):
+    evaluate(engine, compressor_status=0, alarm_number=163, defrosting=1)
+    assert "pump_alarm" in engine.active

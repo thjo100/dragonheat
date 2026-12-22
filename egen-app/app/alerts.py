@@ -51,6 +51,12 @@ class Notifier:
             log.warning("Heartbeat misslyckades: %s", exc)
 
 
+# S735 visar larmnummer 221 medan den avfrostar, och nollställer det när kompressorn startar igen
+# (avläst på en riktig pump 2026-12-22, avfrostning i minst 8 minuter).
+DEFROST_ALARM = 221
+DEFROST_MAX_MINUTES = 30
+DEFROST_GRACE_MINUTES = 2  # nummer och avfrostning kan slå om vid olika avläsningar
+
 PRIO_NUM = {"min": 1, "low": 2, "default": 3, "high": 4, "urgent": 5}
 LEVEL_PRIORITY = {"critical": "urgent", "warning": "high", "info": "default"}
 LEVEL_TAGS = {"critical": "rotating_light", "warning": "warning", "info": "information_source"}
@@ -66,6 +72,8 @@ class AlertEngine:
         self.compressor_last_on = time.time()
         self.dm_below_since: float | None = None
         self.start_wanted_since: float | None = None
+        self.defrost_alarm_since: float | None = None
+        self.defrost_seen = 0.0
 
     async def set(self, code: str, on: bool, level: str, title: str, message: str = "") -> None:
         now = time.time()
@@ -116,6 +124,17 @@ class AlertEngine:
         inverter = val("inverter_alarm") or 0
         fault = val("inverter_fault") or 0
         class1 = val("class1_alarm") or 0
+        if alarm != DEFROST_ALARM:
+            self.defrost_alarm_since = None
+        else:
+            self.defrost_alarm_since = self.defrost_alarm_since or now
+            if val("defrosting"):
+                self.defrost_seen = now
+            total = (now - self.defrost_alarm_since) / 60
+            outside = (now - max(self.defrost_alarm_since, self.defrost_seen)) / 60
+            if total < DEFROST_MAX_MINUTES and outside < DEFROST_GRACE_MINUTES:
+                alarm = 0
+                other = 0 if other == DEFROST_ALARM else other
         parts = []
         if alarm:
             parts.append(f"larmnummer {int(alarm)}")

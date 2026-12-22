@@ -8,6 +8,7 @@ Versionsnumret syns överst i appen. Samma nummer finns som tagg på imagen, så
 - `uppgradera.sh`: uppgradera eller gå tillbaka med ett kommando, även från en annan dator. Historiken
   säkerhetskopieras först, och startar den nya versionen inte går skriptet tillbaka av sig självt.
 - Prototypen och koden som bygger den ligger i `prototyp/`.
+- Larmnummer 221 under en vanlig avfrostning ger inget larm, bara om det blir kvar.
 - Sidan uppdateras direkt när du öppnar appen igen i mobilen.
 
 ## 0.2.0

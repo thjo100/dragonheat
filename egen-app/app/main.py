@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import __version__
-from .alerts import AlertEngine, Notifier
+from .alerts import DEFROST_ALARM, AlertEngine, Notifier
 from .config import load_config
 from .energy import EnergyMeter
 from .garage import Garage
@@ -90,6 +90,8 @@ def stop_reason(v: dict) -> str:
         return (v.get(k) or {}).get("value")
     if g("compressor_status") == 1 or (g("compressor_freq") or 0) > 0:
         return "Går"
+    if g("defrosting") and g("alarm_number") == DEFROST_ALARM:
+        return "Avfrostning"
     if g("alarm_number"):
         return f"Larm {int(g('alarm_number'))}"
     if g("defrosting"):

@@ -47,7 +47,7 @@ def energy(now: float) -> tuple[dict, dict]:
         add = (need - heat) * 0.95
         heat_in, hw_in = heat / (3.55 + out * 0.035 + rnd.uniform(-0.12, 0.12)), hw / (2.65 + rnd.uniform(-0.1, 0.1))
         run, defrost = min(3600, 1500 * (heat + hw)), rnd.random() < 0.12
-        meter._add(hour, heat_out=heat, hw_out=hw, heat_in=heat_in, hw_in=hw_in, heat_add=add, hw_add=0,
+        meter._add(hour, heat_out=heat + add, hw_out=hw, heat_in=heat_in, hw_in=hw_in, heat_add=add, hw_add=0,
                    power_kwh=(heat_in + hw_in + add) * 1.02, add_kwh=add, covered_s=3600, comp_s=run,
                    starts=int(run < 3500 and rnd.random() < 0.6), defrost_s=360 * defrost, defrosts=int(defrost),
                    outdoor_sum=out, outdoor_n=1)
@@ -93,6 +93,7 @@ def status(now: float, hist: dict, regs: dict) -> dict:
     air = hist["garage_air"]
     return {
         "values": values, "updated": now, "online": True, "error": None, "missing": [], "reason": "Går",
+        "full_speed": False, "cop_total": 2.91, "filter_drop": 3,
         "live": {"heat_kw": round(kw, 2), "cop": round(kw / 1.39, 1)}, "version": __version__, "commit": "", "alerts": [],
         "compressor": {"on": True, "state_minutes": 64, "last_off_minutes": 6, "last_on_minutes": 82,
                        "last_stop_reason": "Avfrostning", "runtime_today_h": 9.4, "starts_today": 2},

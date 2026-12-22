@@ -192,7 +192,7 @@ function copPicture(d, title) {
   return `<div class="cop"><div><div class="num">${fix(d.cop, 1)}</div><b>COP ${title}</b></div>
     <div class="flow"><div><div class="lab"><span>El till värmepumpen</span><b>${fix(inn, 1)} kWh</b></div>${bar([[d.heat_in, 'heat'], [d.hw_in, 'water']])}</div>
     <div><div class="lab"><span>Värme till huset och varmvattnet</span><b>${fix(out, 1)} kWh</b></div>${bar([[d.heat_out, 'heat'], [d.hw_out, 'water']])}</div>
-    ${legend(PARTS.slice(0, 2))}</div></div>`;
+    ${legend(PARTS.slice(0, 2))}${d.add >= .05 ? `<div class="sub">Elpatronen gav ${fix(d.add, 1)} kWh till. Med den är COP ${fix(d.cop_system, 1)}.</div>` : ''}</div></div>`;
 }
 
 function renderToday() {
@@ -201,7 +201,7 @@ function renderToday() {
   $('#dot').className = 'dot ' + (!online || crit ? 'bad' : on ? 'ok' : '');
   const doing = { 20: 'varmvatten', 30: 'värme' }[S.values.priority?.raw];
   $('#stateText').textContent = !S.updated && !S.error ? 'Hämtar data…' : !online ? 'Pumpen svarar inte' : on ? `Kompressorn går${doing ? ' och gör ' + doing : ''}` : add ? 'Kompressorn står still, elpatronen går' : 'Kompressorn står still';
-  $('#stateSub').textContent = !online ? (S.error || '') : on ? `Igång i ${span(S.compressor.state_minutes)}${add ? ', elpatronen hjälper till med ' + fmt(val('add_heat_power')) + ' kW' : ''}` : `${S.reason}. Avstängd i ${span(S.compressor?.state_minutes)}`;
+  $('#stateSub').textContent = !online ? (S.error || '') : on ? `Igång i ${span(S.compressor.state_minutes)}${S.full_speed ? ', går för fullt' : ''}${add ? ', elpatronen hjälper till med ' + fmt(val('add_heat_power')) + ' kW' : ''}` : `${S.reason}. Avstängd i ${span(S.compressor?.state_minutes)}`;
   $('#version').textContent = S.version ? 'v' + S.version : ''; $('#version').title = S.commit ? 'Kod: ' + S.commit : '';
   $('#updated').textContent = S.updated ? 'Uppdaterad ' + new Date(S.updated * 1000).toLocaleTimeString('sv-SE') : 'Ingen data än';
   $('#alerts').innerHTML = S.alerts.map(a => `<div class="alert ${esc(a.level)}"><b>${esc(a.title)}</b><div>${esc(a.message)}</div><div class="sub">Sedan ${new Date(a.since * 1000).toLocaleString('sv-SE')}</div></div>`).join('');
@@ -222,7 +222,7 @@ function renderToday() {
   renderGarage();
   const c = S.compressor || {};
   facts('#comp', [
-    ['Frekvens', val('compressor_freq'), 'Hz', '', 0],
+    ['Frekvens', val('compressor_freq'), 'Hz', has(val('compressor_max')) ? `Högst ${fmt(val('compressor_max'), 0)} Hz just nu` : '', 0],
     ['Drifttid idag', today?.comp_h ?? c.runtime_today_h, 'h', `${today?.starts ?? c.starts_today ?? 0} starter`],
     ['Förra stoppet', c.last_off_minutes, 'min', c.last_stop_reason ? 'Orsak: ' + esc(c.last_stop_reason) : '', 0],
     ['Förra driftperioden', c.last_on_minutes, 'min', '', 0],
@@ -235,13 +235,14 @@ function renderToday() {
   ]);
   facts('#air', [
     ['Frånluft från rummen', val('exhaust_air'), '°C'], ['Avluft ut ur huset', val('extract_air'), '°C', 'Kallare avluft = mer värme återvunnen'],
-    ['Luftflöde', val('airflow'), 'm³/h', '', 0], ['Fläkt', val('fan_speed'), '%', '', 0],
+    ['Luftflöde', val('airflow'), 'm³/h', has(S.filter_drop) ? `${S.filter_drop} % lägre än som bäst` : '', 0], ['Fläkt', val('exhaust_fan'), '%', '', 0],
     ['Flöde i värmesystemet', val('flow'), 'l/min'], ['Cirkulationspump', val('gp1_speed'), '%', '', 0],
     ['Förångare', val('evaporator'), '°C'], ['Förångning / kondensering', has(val('low_press_dew')) ? `${fmt(val('low_press_dew'))} / ${fmt(val('high_press_dew'))}` : null, '°C'],
     ['Hetgas', val('discharge'), '°C'], ['Inverter', val('inverter_temp'), '°C'],
   ]);
   const h = val('runtime_compressor'), st = val('compressor_starts');
   facts('#totals', [
+    ['COP sedan start', S.cop_total, '', `${fmt(val('produced_total'), 0)} kWh värme av ${fmt(val('consumed_total'), 0)} kWh el, elpatronen inräknad`],
     ['Kompressor', h, 'h', `varav varmvatten ${fmt(val('runtime_compressor_hw'), 0)} h`, 0],
     ['Starter', st, '', st > 0 && has(h) ? `${fmt(h / st)} h drift per start` : '', 0], ['Elpatron', val('runtime_add_heat'), 'h'],
     ['Värme från kompressorn', val('heat_total_comp'), 'kWh', '', 0], ['Varmvatten från kompressorn', val('hw_total_comp'), 'kWh', '', 0],
@@ -283,7 +284,7 @@ async function loadEnergy() {
     ['Kostnad', p.cost, 'kr', `vid ${fix(E.price, 2)} kr/kWh`, 0], ['COP värmepump', p.cop, '', `Värme ${fix(p.cop_heat, 1)}, varmvatten ${fix(p.cop_hw, 1)}`],
     ['COP med elpatron', p.cop_system], ['Värme från kompressorn', p.heat_out + p.hw_out, 'kWh', '', 0],
   ]);
-  $('#check').textContent = has(p.check) ? `Kontroll: energiloggen ger ${fmt(p.check * 100, 0)} % av summerad effekt för samma timmar. Nära 100 % betyder att källorna stämmer överens. Tydligt över 100 % tyder på att elpatronen räknas dubbelt.` : 'Kontrollen mellan energilogg och summerad effekt visas när det finns några hela timmar.';
+  $('#check').textContent = has(p.check) ? `Kontroll: energiloggen ger ${fmt(p.check * 100, 0)} % av summerad effekt för samma timmar. Nära 100 % betyder att källorna stämmer överens. Annars är någon av dem fel.` : 'Kontrollen mellan energilogg och summerad effekt visas när det finns några hela timmar.';
   const pts = k => rows.filter(d => has(d[k])).map(d => [new Date(d.date + 'T12:00') / 1000, d[k]]);
   if (rows.filter(d => has(d.cop)).length > 1) lineChart($('#copChart'), { unit: '', d: 1, zero: true, days: true, series: [['Värme', 'var(--heat)', pts('cop_heat')], ['Varmvatten', 'var(--water)', pts('cop_hw')]] });
   else $('#copChart').innerHTML = '<p class="muted">Kurvan ritas när det finns minst två dygn.</p>';

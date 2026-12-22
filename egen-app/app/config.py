@@ -26,6 +26,7 @@ class Config:
     hot_water_min_c: float = 35.0
     notify_add_heat: bool = True
     repeat_minutes: int = 120
+    filter_drop_percent: float = 15
     price_per_kwh: float = 0.0
     garage_air_host: str = ""
     garage_floor_host: str = ""

@@ -2,6 +2,16 @@
 
 Versionsnumret syns överst i appen. Samma nummer finns som tagg på imagen, så det går att gå tillbaka.
 
+## 0.4.0
+
+Bygger på en genomläsning av alla register i en riktig S735-7.
+
+- COP räknas utan elpatronens värme. Pumpen räknar in den i sin energilogg, så COP blev för hög när elpatronen gick.
+- COP sedan installationen, ur pumpens egna totaler.
+- Appen säger till när kompressorn går för fullt, så att det syns varför elpatronen hjälper till.
+- Fläktens fart hämtas från rätt register.
+- Påminnelse om luftfiltret när luftflödet har sjunkit.
+
 ## 0.3.0
 
 - Versionsnumret visas i appen, i händelseloggen vid uppgradering och på `/api/version`.

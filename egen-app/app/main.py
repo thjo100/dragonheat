@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import __version__
+from .airflow import daily_ratio, drop_percent
 from .alerts import DEFROST_ALARM, AlertEngine, Notifier
 from .config import load_config
 from .energy import EnergyMeter
@@ -107,6 +108,17 @@ def stop_reason(v: dict) -> str:
     return "Okänd, kontrollera pumpen"
 
 
+def at_full_speed(v: dict) -> bool:
+    """Kompressorn går på den högsta frekvens som pumpen tillåter, så mer värme måste komma från elpatronen."""
+    freq, top = ((v.get(k) or {}).get("value") for k in ("compressor_freq", "compressor_max"))
+    return bool(freq and top and freq >= top - 1)
+
+
+def lifetime_cop(v: dict) -> float | None:
+    made, used = ((v.get(k) or {}).get("value") for k in ("produced_total", "consumed_total"))
+    return round(made / used, 2) if made and used and used >= 10 else None
+
+
 def live_heat(v: dict, comp_on: bool) -> dict | None:
     """Uppskattad värmeeffekt och COP just nu: flöde x temperaturlyft över kondensorn.
 
@@ -123,7 +135,8 @@ def live_heat(v: dict, comp_on: bool) -> dict | None:
 
 
 comp = CompressorTracker()
-state: dict = {"values": {}, "updated": None, "online": False, "error": None, "missing": []}
+state: dict = {"values": {}, "updated": None, "online": False, "error": None, "missing": [],
+               "live": None, "reason": None, "full_speed": False, "cop_total": None, "filter_drop": None}
 # Register som pumpen svarat fel på (t.ex. tillbehör som inte finns) hoppas över en stund
 skip_until: dict[int, float] = {}
 
@@ -161,6 +174,8 @@ async def poll_once() -> None:
     energy.update(values, on)
     state["live"] = live_heat(values, on)
     state["reason"] = reason
+    state["full_speed"] = at_full_speed(values)
+    state["cop_total"] = lifetime_cop(values)
     samples = {k: v["value"] for k, v in values.items()}
     samples["compressor_on"] = 1 if on else 0
     store.add_samples(samples)
@@ -184,6 +199,16 @@ async def poller() -> None:
         await asyncio.sleep(cfg.poll_seconds)
 
 
+async def filter_checker() -> None:
+    while cfg.filter_drop_percent:
+        try:
+            state["filter_drop"] = drop_percent(daily_ratio(store.db, time.time()))
+            await engine.filter_result(state["filter_drop"])
+        except Exception:
+            log.exception("Filterkontrollen misslyckades")
+        await asyncio.sleep(6 * 3600)
+
+
 async def garage_poller() -> None:
     """Egen slinga, så att fryslarmet fungerar även när pumpen inte svarar."""
     while garage.enabled:
@@ -198,7 +223,7 @@ async def garage_poller() -> None:
 async def lifespan(_app: FastAPI):
     log.info("Version %s %s", __version__, COMMIT)
     store.note_version(__version__)
-    tasks = [asyncio.create_task(poller()), asyncio.create_task(garage_poller())]
+    tasks = [asyncio.create_task(poller()), asyncio.create_task(garage_poller()), asyncio.create_task(filter_checker())]
     yield
     for task in tasks:
         task.cancel()

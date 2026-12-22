@@ -112,6 +112,11 @@ class AlertEngine:
             f"Senaste fel: {error}",
         )
 
+    async def filter_result(self, drop: int | None) -> None:
+        limit = self.cfg.filter_drop_percent
+        await self.set("filter", bool(limit) and drop is not None and drop >= limit, "info", "Dags att titta på luftfiltret",
+                       f"Luftflödet är {drop} % lägre än som bäst vid samma fläktfart.")
+
     async def evaluate(self, v: dict[str, dict]) -> None:
         def val(k):
             return (v.get(k) or {}).get("value")

@@ -10,6 +10,10 @@ Två källor, som kompletterar varandra:
    Den används för den pågående timmen och för timmar där loggen saknas.
 
 COP räknas bara på timmar där loggen finns.
+
+Pumpens uppgift om producerad värme innehåller även elpatronens värme, medan förbrukad el inte gör det.
+Elpatronens värme dras därför av innan COP räknas, annars ser värmepumpen bättre ut än den är.
+Databasen har pumpens siffror orörda. Allt som summarize() lämnar ut gäller kompressorn, utom "add".
 """
 from __future__ import annotations
 
@@ -95,6 +99,8 @@ class EnergyMeter:
         logged, unsplit, check_log, check_power = 0, 0.0, 0.0, 0.0
         for r in rows:
             has_log = r["heat_in"] is not None
+            # Elpatronen ger en kWh värme per kWh el
+            r = r | {o: max(0.0, (r[o] or 0) - (r[a] or 0)) for o, a in (("heat_out", "heat_add"), ("hw_out", "hw_add"))}
             for c in COLS:
                 t[c] += r[c] or 0
             if has_log:
@@ -114,7 +120,6 @@ class EnergyMeter:
             "heat_out": round(t["heat_out"], 2), "hw_out": round(t["hw_out"], 2),
             "cop": ratio(out, used), "cop_heat": ratio(t["heat_out"], t["heat_in"]),
             "cop_hw": ratio(t["hw_out"], t["hw_in"]),
-            # Elpatronen ger en kWh värme per kWh el
             "cop_system": ratio(out + add, used + add),
             "cost": round(total * self.price, 2) if self.price else None,
             "add_power_kwh": round(t["add_kwh"], 2),

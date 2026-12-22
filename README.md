@@ -83,7 +83,7 @@ går den tillbaka till den förra. Versionsnumret syns överst i appen, och nyhe
 
 | Del | Läge |
 |---|---|
-| Läsa av pumpen | 41 register lästa från en riktig S735-7 med ett separat testskript. Värdena stämmer med appens tolkning. |
+| Läsa av pumpen | Alla 1 224 kända register lästa från en riktig S735-7 med ett separat testskript |
 | Hela appen | Testad mot en simulerad pump, ännu inte körd mot den riktiga |
 | Garagets moduler | Testat mot simulerade moduler |
 | Ändra inställningar | Testat mot en simulerad pump |

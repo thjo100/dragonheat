@@ -218,3 +218,13 @@ def test_alert_is_repeated_but_not_spammed(monkeypatch):
         asyncio.run(engine.set("x", True, "critical", "Fel"))
         log.now += 60
     assert log.sent == ["Nibe: Fel", "Nibe (pågår): Fel", "Nibe (pågår): Fel"]
+
+
+def test_full_speed_and_lifetime_cop(main):
+    def v(**kw):
+        return {k: {"value": x} for k, x in kw.items()}
+    assert main.at_full_speed(v(compressor_freq=95.0, compressor_max=95))
+    assert not main.at_full_speed(v(compressor_freq=60.0, compressor_max=95))
+    assert not main.at_full_speed(v(compressor_freq=0, compressor_max=0)) and not main.at_full_speed({})
+    assert main.lifetime_cop(v(produced_total=516.6, consumed_total=248.1)) == 2.08  # riktiga värden 2026-12-22
+    assert main.lifetime_cop({}) is None

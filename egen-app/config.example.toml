@@ -53,5 +53,7 @@ return_min_c = 15.0
 hot_water_min_c = 35.0
 # Meddela när eltillsatsen går (kostar pengar). Sätt false om det blir tjatigt.
 notify_add_heat = true
+# Påminn om filtret när luftflödet, räknat per procent fläktfart, har sjunkit så här mycket. 0 = av.
+filter_drop_percent = 15
 # Minsta tid mellan två likadana larm (minuter)
 repeat_minutes = 120

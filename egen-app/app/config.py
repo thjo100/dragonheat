@@ -1,0 +1,51 @@
+from __future__ import annotations
+
+import os
+import tomllib
+from dataclasses import dataclass
+
+
+@dataclass
+class Config:
+    host: str
+    port: int = 502
+    unit_id: int = 1
+    word_order: str = "auto"
+    poll_seconds: int = 30
+    web_port: int = 8080
+    write_password: str = ""
+    ntfy_server: str = "https://ntfy.sh"
+    ntfy_topic: str = ""
+    heartbeat_url: str = ""
+    comm_fail_count: int = 3
+    dm_should_run: float = -400
+    compressor_idle_minutes: int = 30
+    phase_min_amp: float = 0.2
+    phase_other_amp: float = 2.0
+    supply_min_c: float = 18.0
+    return_min_c: float = 15.0
+    hot_water_min_c: float = 35.0
+    notify_add_heat: bool = True
+    repeat_minutes: int = 120
+    db_path: str = "data/nibe.db"
+
+
+def load_config(path: str | None = None) -> Config:
+    path = path or os.environ.get("NIBE_CONFIG", "config.toml")
+    with open(path, "rb") as fh:
+        c = tomllib.load(fh)
+    p, w, n, a = c.get("pump", {}), c.get("web", {}), c.get("notify", {}), c.get("alerts", {})
+    return Config(
+        host=p["host"],
+        port=int(p.get("port", 502)),
+        unit_id=int(p.get("unit_id", 1)),
+        word_order=p.get("word_order", "auto"),
+        poll_seconds=int(p.get("poll_seconds", 30)),
+        web_port=int(w.get("port", 8080)),
+        write_password=w.get("write_password", ""),
+        ntfy_server=n.get("ntfy_server", "https://ntfy.sh").rstrip("/"),
+        ntfy_topic=n.get("ntfy_topic", ""),
+        heartbeat_url=n.get("heartbeat_url", ""),
+        db_path=os.environ.get("NIBE_DB", c.get("db_path", "data/nibe.db")),
+        **{k: a[k] for k in a if k in Config.__dataclass_fields__},
+    )

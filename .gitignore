@@ -1,0 +1,13 @@
+# Egna uppgifter: repot är publikt, så de här får aldrig checkas in
+config.toml
+secrets.yaml
+.env
+data/
+*.db
+*.db-*
+
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+venv/
+.venv/

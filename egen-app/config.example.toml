@@ -1,0 +1,40 @@
+# Kopiera till config.toml och fyll i.
+
+[pump]
+host = "192.168.1.50"     # S735:ans IP-adress (se meny 3.1.13 i pumpen)
+port = 502
+unit_id = 1
+word_order = "auto"       # auto, low_first eller high_first (för 32-bitarsvärden)
+poll_seconds = 30
+
+[web]
+port = 8080
+# Lösenord för att ändra inställningar från appen. Lämna tomt för att stänga av skrivning helt.
+write_password = ""
+
+[notify]
+# Push till mobilen via ntfy (gratis app för iOS och Android). Välj ett långt, hemligt ämnesnamn.
+ntfy_server = "https://ntfy.sh"
+ntfy_topic = ""
+# "Dead man's switch": appen pingar adressen så länge pumpen svarar. Uteblir pingen
+# (pumpen död, strömavbrott, internet nere eller appens dator död) larmar tjänsten dig.
+# Skapa en gratis check på https://healthchecks.io och klistra in ping-adressen här.
+heartbeat_url = ""
+
+[alerts]
+# Antal missade avläsningar i rad innan "pumpen svarar inte" larmar (3 x 30 s = 1,5 min)
+comm_fail_count = 3
+# Kompressorn borde gå: gradminuter under detta värde utan att kompressorn gått på så här många minuter
+dm_should_run = -400
+compressor_idle_minutes = 30
+# Fasbortfall via strömkännare BE1-BE3: en fas under min_amp medan en annan ligger över other_amp
+phase_min_amp = 0.2
+phase_other_amp = 2.0
+# Frysvakt (framledning och retur). Garaget har ingen egen givare i pumpen.
+supply_min_c = 18.0
+return_min_c = 15.0
+hot_water_min_c = 35.0
+# Meddela när eltillsatsen går (kostar pengar). Sätt false om det blir tjatigt.
+notify_add_heat = true
+# Minsta tid mellan två likadana larm (minuter)
+repeat_minutes = 120

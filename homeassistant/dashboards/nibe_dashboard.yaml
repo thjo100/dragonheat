@@ -1,0 +1,266 @@
+# Panel för Nibe S735. Endast inbyggda kort, inga tillägg behövs.
+# Inställningar -> Paneler -> Lägg till panel -> Ny panel från början ->
+# öppna den -> penna -> tre punkter -> Raw-konfigurationsredigerare -> klistra in.
+title: Värmepumpen
+views:
+  - title: Översikt
+    path: oversikt
+    icon: mdi:heat-pump
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Status
+          - type: tile
+            entity: binary_sensor.compressor_status_31101
+            name: Kompressor
+            grid_options: {columns: 12}
+          - type: tile
+            entity: sensor.nibe_kompressor_orsak
+            name: Orsak
+            grid_options: {columns: 12}
+          - type: tile
+            entity: sensor.kompressor_avstangd_i
+            name: Avstängd i
+          - type: tile
+            entity: sensor.kompressor_igang_i
+            name: Igång i
+          - type: tile
+            entity: sensor.kompressor_forra_stoppets_langd
+            name: Förra stoppet
+          - type: tile
+            entity: sensor.kompressor_starter_idag
+            name: Starter idag
+          - type: tile
+            entity: sensor.compressor_frequency_current_31047
+            name: Frekvens
+          - type: tile
+            entity: sensor.compressor_power_input_31049
+            name: Eleffekt
+          - type: tile
+            entity: sensor.priority_31029
+            name: Prioritet
+          - type: tile
+            entity: number.degree_minutes_40012
+            name: Gradminuter
+          - type: tile
+            entity: sensor.alarm_number_31976
+            name: Larmnummer
+          - type: button
+            name: Återställ larm
+            icon: mdi:bell-off
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.s735_reset_alarm
+              confirmation:
+                text: Återställa pumpens larm?
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Temperaturer
+          - type: tile
+            entity: sensor.current_outdoor_temperature_bt1_30002
+            name: Ute
+          - type: tile
+            entity: sensor.roomsensor_1_1_30027
+            name: Inne
+          - type: tile
+            entity: sensor.supply_line_bt2_30006
+            name: Framledning
+          - type: tile
+            entity: sensor.calculated_supply_climate_system_1_31018
+            name: Beräknad fram
+          - type: tile
+            entity: sensor.return_line_bt3_30008
+            name: Retur
+          - type: tile
+            entity: sensor.nibe_temperaturlyft
+            name: Temperaturlyft
+          - type: tile
+            entity: sensor.hot_water_top_bt7_30009
+            name: Varmvatten topp
+          - type: tile
+            entity: sensor.hot_water_charging_bt6_30010
+            name: Varmvatten laddning
+          - type: tile
+            entity: sensor.exh_air_bt20_30020
+            name: Frånluft
+          - type: tile
+            entity: sensor.extr_air_bt21_30021
+            name: Avluft
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: El och faser
+          - type: tile
+            entity: sensor.nibe_fas_saknas
+            name: Fas saknas
+            grid_options: {columns: 12}
+          - type: tile
+            entity: sensor.current_be1_30051
+            name: L1
+            grid_options: {columns: 4}
+          - type: tile
+            entity: sensor.current_be2_30049
+            name: L2
+            grid_options: {columns: 4}
+          - type: tile
+            entity: sensor.current_be3_30047
+            name: L3
+            grid_options: {columns: 4}
+          - type: tile
+            entity: sensor.power_internal_additional_heat_31028
+            name: Eltillsats nu
+          - type: tile
+            entity: sensor.eltillsats_drifttid_idag
+            name: Eltillsats idag
+          - type: tile
+            entity: sensor.energy_log_current_power_consumption_32306
+            name: Effekt just nu
+          - type: tile
+            entity: sensor.kompressor_drifttid_idag
+            name: Kompressor idag
+
+  - title: Grafer
+    path: grafer
+    icon: mdi:chart-line
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: history-graph
+            title: Kompressor
+            hours_to_show: 24
+            entities:
+              - entity: binary_sensor.compressor_status_31101
+                name: Igång
+              - entity: sensor.nibe_kompressor_orsak
+                name: Orsak
+          - type: history-graph
+            title: Frekvens och gradminuter
+            hours_to_show: 24
+            entities:
+              - entity: sensor.compressor_frequency_current_31047
+                name: Hz
+              - entity: number.degree_minutes_40012
+                name: GM
+          - type: history-graph
+            title: Värmesystemet
+            hours_to_show: 24
+            entities:
+              - entity: sensor.supply_line_bt2_30006
+                name: Framledning
+              - entity: sensor.calculated_supply_climate_system_1_31018
+                name: Beräknad
+              - entity: sensor.return_line_bt3_30008
+                name: Retur
+              - entity: sensor.current_outdoor_temperature_bt1_30002
+                name: Ute
+      - type: grid
+        cards:
+          - type: history-graph
+            title: Varmvatten
+            hours_to_show: 48
+            entities:
+              - entity: sensor.hot_water_top_bt7_30009
+                name: Topp
+              - entity: sensor.hot_water_charging_bt6_30010
+                name: Laddning
+          - type: history-graph
+            title: Ström per fas
+            hours_to_show: 24
+            entities:
+              - entity: sensor.current_be1_30051
+                name: L1
+              - entity: sensor.current_be2_30049
+                name: L2
+              - entity: sensor.current_be3_30047
+                name: L3
+          - type: statistics-graph
+            title: Kompressorns drifttid per dag
+            chart_type: bar
+            period: day
+            days_to_show: 30
+            stat_types: [max]
+            entities:
+              - sensor.kompressor_drifttid_idag
+
+  - title: Inställningar
+    path: installningar
+    icon: mdi:tune
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Värme
+          - type: tile
+            entity: number.heating_curve_climate_system_1_40027
+            name: Värmekurva
+            features: [{type: numeric-input, style: buttons}]
+            grid_options: {columns: 12}
+          - type: tile
+            entity: number.heating_offset_climate_system_1_40031
+            name: Förskjutning
+            features: [{type: numeric-input, style: buttons}]
+            grid_options: {columns: 12}
+          - type: tile
+            entity: number.min_supply_climate_system_1_40035
+            name: Min framledning
+            features: [{type: numeric-input, style: buttons}]
+          - type: tile
+            entity: number.max_supply_climate_system_1_40039
+            name: Max framledning
+            features: [{type: numeric-input, style: buttons}]
+          - type: tile
+            entity: select.oper_mode_40238
+            name: Driftläge
+            features: [{type: select-options}]
+            grid_options: {columns: 12}
+          - type: tile
+            entity: number.max_internal_additional_heat_40103
+            name: Max eltillsats
+            features: [{type: numeric-input, style: buttons}]
+            grid_options: {columns: 12}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Varmvatten och ventilation
+          - type: tile
+            entity: select.hot_water_mode_40057
+            name: Varmvattenbehov
+            features: [{type: select-options}]
+            grid_options: {columns: 12}
+          - type: tile
+            entity: water_heater.s735_hot_water
+            name: Varmvatten
+            grid_options: {columns: 12}
+          - type: tile
+            entity: switch.periodic_hot_water_40066
+            name: Periodisk varmvattenhöjning
+            grid_options: {columns: 12}
+          - type: tile
+            entity: number.ventilation_mode_40105
+            name: Ventilation (0 = normal, 1–4 = hastighet)
+            features: [{type: numeric-input, style: buttons}]
+            grid_options: {columns: 12}
+          - type: tile
+            entity: number.exhaust_air_fan_speed_normal_40110
+            name: Fläkt normal
+            features: [{type: numeric-input, style: slider}]
+            grid_options: {columns: 12}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Larmgränser
+          - type: entities
+            entities:
+              - input_number.nibe_dm_should_run
+              - input_number.nibe_supply_min
+              - input_boolean.nibe_notify_add_heat

@@ -1,0 +1,18 @@
+# Kör appen som tjänst på en Raspberry Pi utan Docker.
+# Kopiera till /etc/systemd/system/nibe.service och justera sökvägarna.
+[Unit]
+Description=Nibe S735 app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/dragonheat/egen-app
+Environment=NIBE_CONFIG=/home/pi/dragonheat/egen-app/config.toml
+Environment=NIBE_DB=/home/pi/dragonheat/egen-app/data/nibe.db
+ExecStart=/home/pi/dragonheat/egen-app/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8080
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

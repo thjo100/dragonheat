@@ -1,0 +1,5 @@
+# Används bara av GitHub Actions för att kontrollera paketet. Lägg inte in den i din Home Assistant.
+homeassistant:
+  packages: !include_dir_named packages
+
+logbook:

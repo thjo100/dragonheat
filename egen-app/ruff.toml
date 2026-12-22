@@ -1,0 +1,7 @@
+target-version = "py311"
+line-length = 120
+
+[lint]
+select = ["E", "F", "I", "B", "UP"]
+# Långa svenska larmtexter får stå på en rad
+ignore = ["E501"]

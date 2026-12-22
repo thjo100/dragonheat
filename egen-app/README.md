@@ -1,0 +1,187 @@
+# Värmepumpen – egen app för Nibe S735 via Modbus TCP (prototyp 2)
+
+Vill du hellre köra Home Assistant (det vanligaste för Nibe), se mappen [`homeassistant`](../homeassistant).
+Den här appen är alternativet med egen kod. Kör inte båda mot pumpen samtidigt innan du testat att pumpen klarar det.
+
+En liten app som läser av din Nibe S735 över det lokala nätverket, visar allt på en webbsida
+som fungerar som app i mobilen, sparar historik och skickar push-larm till mobilen när något är fel.
+
+**Det appen gör**
+
+- Visar direkt om kompressorn går, med frekvens, effekt och prioritet (värme/varmvatten).
+- Hur länge kompressorn varit igång eller avstängd, förra stoppets längd, starter och drifttid idag,
+  och en gissning på varför den står still: larm, avfrostning, blockerad, väntar på omstart eller inget behov.
+- Temperaturer: ute, fram- och returledning, varmvatten, frånluft, avluft med mera.
+- Ström per fas (L1, L2, L3) om strömkännarna BE1–BE3 är installerade.
+- Energi, drifttider, kompressorstarter och eltillsats.
+- Grafer för 6 timmar upp till en månad.
+- Ändra värmekurva, förskjutning, min/max framledning, varmvattenbehov, ventilation, driftläge
+  och max eltillsats. Återställ larm.
+- Fliken **Alla register** innehåller alla cirka 1 200 register som S735 har. Du kan läsa vilket som
+  helst och ändra alla skrivbara (med kontroll av tillåtet intervall).
+- Händelselogg över larm och ändringar.
+
+## Larm, och hur en löst säkring upptäcks
+
+S735 är trefasansluten. Beroende på vilken fas som försvinner märks det på olika sätt, så appen
+har flera larm som täcker varandra:
+
+| Larm | Vad det fångar |
+|---|---|
+| **Värmepumpen svarar inte** | Pumpen har slutat svara 3 gånger i rad (cirka 1,5 min). Händer om fasen som matar styrningen försvinner, eller vid strömavbrott. |
+| **Ingen ström på fas Lx** | En fas visar 0 A medan de andra har last. Kräver strömkännarna BE1–BE3. |
+| **Kompressorn står still trots värmebehov** | Gradminuterna är under −400 och kompressorn har inte gått på 30 minuter. Fångar fallet där pumpen lever men kompressorn inte kan starta. |
+| **Pumpen visar larm** | Pumpens eget larmnummer, inverterlarm eller klass 1-larm. |
+| **Låg framledning / retur** | Framledning under 18 °C eller retur under 15 °C när det är kallare än +5 ute. Det är det närmaste en frysvakt för garaget man kommer utan en egen givare där. |
+| **Lågt varmvatten** | Varmvatten topp under 35 °C. |
+| **Eltillsatsen går** | Information (går att stänga av). |
+
+Du får ett meddelande när larmet börjar och ett när det är över. Ett larm som pågår påminner var 2:a timme.
+
+**Viktigt:** om strömmen går i hela huset, eller om datorn som kör appen slocknar, kan appen inte
+skicka något. Därför finns en "dead man's switch" (se *Heartbeat* nedan). Den larmar när appen
+**slutar** höra av sig, så den täcker även de fallen. Slå på den.
+
+Alla gränser går att ändra i `config.toml`.
+
+## Steg 1: Slå på Modbus i pumpen
+
+1. **Meny 5.2 – Nätverksinställningar:** se till att pumpen är ansluten till nätverket (kabel rekommenderas).
+2. **Meny 7.5.9 – Modbus TCP/IP:** aktivera. Pumpen lyssnar då på port 502.
+3. **Meny 3.1.13 – Anslutningar:** skriv upp pumpens IP-adress.
+4. Ge pumpen en fast IP i routern (DHCP-reservation), annars kan adressen ändras.
+
+Tips: med ett USB-minne i pumpen kan du i meny 7.5.9 välja *Exportera alla register*. Då får du
+Nibes egen lista för just din pump och mjukvaruversion.
+
+## Steg 2: Installera appen
+
+Appen behöver en dator som alltid är på i samma nätverk som pumpen, till exempel en Raspberry Pi,
+en NAS med Docker eller en gammal dator.
+
+### Med Docker (enklast)
+
+Kräver ett 64-bitars operativsystem, på Raspberry Pi alltså *Raspberry Pi OS (64-bit)*.
+GitHub bygger en färdig image vid varje ändring på `main`, så Raspberry Pi:n behöver inte bygga något.
+
+```bash
+git clone https://github.com/thjo100/dragonheat.git
+cd dragonheat/egen-app
+cp config.example.toml config.toml
+nano config.toml          # fyll i pumpens IP och gärna ntfy och heartbeat
+docker compose pull
+docker compose up -d
+```
+
+Öppna sedan `http://<datorns-ip>:8080` i mobilen.
+
+Uppdatera till senaste versionen:
+
+```bash
+git pull && docker compose pull && docker compose up -d
+```
+
+Vill du köra en egen ändring utan att gå via GitHub: `docker compose up -d --build`.
+
+`config.toml` och `data/` ligger i `.gitignore` och hamnar aldrig på GitHub.
+
+### Utan Docker (Raspberry Pi OS, Debian, Ubuntu)
+
+```bash
+git clone https://github.com/thjo100/dragonheat.git
+cd dragonheat/egen-app
+python3 -m venv venv
+venv/bin/pip install -r requirements.txt
+cp config.example.toml config.toml && nano config.toml
+venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8080
+```
+
+För att den ska starta automatiskt: kopiera `nibe.service` till `/etc/systemd/system/`, justera
+sökvägar och användare, och kör `sudo systemctl enable --now nibe`.
+
+Kräver Python 3.11 eller senare.
+
+## Steg 3: Push-larm till mobilen (ntfy)
+
+1. Installera appen **ntfy** (gratis, iOS och Android).
+2. Hitta på ett långt, hemligt ämnesnamn, till exempel `varmepump-8f3k29xq`. Den som känner till namnet kan läsa larmen, så gör det svårgissat.
+3. Prenumerera på ämnet i ntfy-appen.
+4. Skriv samma namn i `ntfy_topic` i `config.toml` och starta om appen.
+
+Kritiska larm skickas med högsta prioritet, så de hörs även när telefonen står på ljudlöst om du tillåter det i ntfy.
+
+## Steg 4: Heartbeat (rekommenderas)
+
+1. Skapa ett gratiskonto på [healthchecks.io](https://healthchecks.io) och lägg till en check.
+2. Sätt *Period* till 5 minuter och *Grace* till 5 minuter.
+3. Koppla checken till e-post, eller till ntfy/Pushover/Telegram under *Integrations*.
+4. Klistra in ping-adressen i `heartbeat_url`.
+
+Appen pingar så länge pumpen svarar. Om pingen uteblir larmar healthchecks.io. Det fungerar oavsett
+om felet är pumpen, strömmen, routern eller datorn som kör appen.
+
+## Nå appen utanför hemmet
+
+Öppna **inte** port 502 eller 8080 mot internet. Modbus har ingen inloggning, så vem som helst skulle
+kunna ändra pumpen. Använd i stället [Tailscale](https://tailscale.com) (gratis för privat bruk) på
+datorn som kör appen och på mobilen. Då når du appen var du än är, utan öppna portar.
+
+Lägg till sidan på hemskärmen (Dela → Lägg till på hemskärmen) så ser den ut som en vanlig app.
+
+## Ändra inställningar från appen
+
+Skrivning är avstängd tills du gör två saker: sätter `write_password` i `config.toml`, och stänger av
+*Endast läsning av Modbus* i pumpens meny 7.5.9. Låt gärna båda vara kvar tills avläsningen fungerar. Varje ändring loggas under
+*Händelser*. Appen kontrollerar att värdet ligger inom pumpens tillåtna intervall, men tänk på att
+fel värden i de mer avancerade registren kan påverka driften. Ändra en sak i taget och skriv upp vad
+det var innan.
+
+## Prova utan pump
+
+Det finns en simulerad S735 för att testa appen och larmen:
+
+```bash
+venv/bin/python simulator.py                    # normal drift, port 5020
+venv/bin/python simulator.py --fault phase      # löst säkring på L2
+venv/bin/python simulator.py --fault compressor # kompressorn står still med värmebehov
+venv/bin/python simulator.py --fault cycle      # kompressorn går av och på var 20:e sekund
+venv/bin/python simulator.py --fault alarm      # pumpen visar ett larm
+```
+
+Sätt `host = "127.0.0.1"` och `port = 5020` i `config.toml` medan du testar.
+
+## Tester
+
+```bash
+pip install -r requirements-dev.txt
+ruff check .
+pytest
+```
+
+Testerna startar den simulerade pumpen och appen på riktigt. GitHub Actions kör dem vid varje ändring.
+
+## Teknisk information
+
+- Registerlistan kommer från Python-paketet [`nibe`](https://github.com/yozik04/nibe), som även Home Assistant använder.
+- Register 3xxxx läses som input registers (funktion 4), 4xxxx som holding registers (funktion 3, skrivs med funktion 16).
+  Modbus-adressen är numret minus 30001 respektive 40001.
+- 32-bitarsvärden: S-serien skickar det låga ordet först vid läsning. Appen kontrollerar det automatiskt
+  vid start (`word_order = "auto"`) genom att läsa kompressorns drifttid, som är ett litet tal i en ny pump.
+  Visar energi eller drifttider orimligt stora värden, sätt `word_order` till `high_first` eller `low_first`.
+- Register för tillbehör som inte finns svarar med fel eller "saknas" och visas inte på översikten.
+- Historiken sparas i SQLite (`data/nibe.db`) och rensas efter 400 dagar.
+- API: `/api/status`, `/api/history?keys=supply,return&hours=24`, `/api/events`, `/api/registers?q=...`,
+  `/api/registers/{nr}` (GET läser, POST skriver). Bra om du vill koppla in Home Assistant eller något annat senare.
+
+## Filer
+
+```
+app/main.py           webbserver och avläsning var 30:e sekund
+app/modbus_client.py  läsning och skrivning över Modbus TCP
+app/registers.py      vilka register som visas och vilka inställningar som har egna reglage
+app/alerts.py         larmregler, ntfy och heartbeat
+app/store.py          historik i SQLite
+app/static/           själva appen (en sida)
+simulator.py          låtsaspump för test
+config.example.toml   alla inställningar med förklaringar
+```

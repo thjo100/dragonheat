@@ -1,0 +1,317 @@
+# =====================================================================
+# Nibe S735 – Home Assistant-paket
+# Kräver integrationen "Nibe Heat Pump" ansluten via Modbus TCP.
+# Lägg filen i /config/packages/ och se README för vilka entiteter som
+# måste aktiveras (integrationen har dem avstängda från början).
+#
+# Byt EN rad: notify-tjänsten i scriptet nibe_notify längst ner.
+# =====================================================================
+
+homeassistant:
+  customize:
+    binary_sensor.compressor_status_31101:
+      friendly_name: Kompressor
+
+# ---------------------------------------------------------------------
+# Hjälpare
+# ---------------------------------------------------------------------
+input_number:
+  nibe_dm_should_run:
+    name: Larmgräns gradminuter (kompressorn borde gå)
+    min: -1500
+    max: -100
+    step: 50
+    initial: -400
+    unit_of_measurement: GM
+  nibe_supply_min:
+    name: Larmgräns låg framledning
+    min: 5
+    max: 30
+    step: 1
+    initial: 18
+    unit_of_measurement: "°C"
+
+input_boolean:
+  nibe_notify_add_heat:
+    name: Meddela när eltillsatsen går
+    initial: true
+
+# ---------------------------------------------------------------------
+# Räknade sensorer
+# ---------------------------------------------------------------------
+template:
+  # Sparar tidpunkten när kompressorn stannade och hur länge förra stoppet varade
+  - triggers:
+      - trigger: state
+        entity_id: binary_sensor.compressor_status_31101
+        from: "on"
+        to: "off"
+        id: stopped
+      - trigger: state
+        entity_id: binary_sensor.compressor_status_31101
+        from: "off"
+        to: "on"
+        id: started
+    sensor:
+      - name: Kompressor senast stoppad
+        unique_id: nibe_compressor_last_stop
+        device_class: timestamp
+        state: >
+          {{ now().isoformat() if trigger.id == 'stopped' else this.state }}
+      - name: Kompressor senast startad
+        unique_id: nibe_compressor_last_start
+        device_class: timestamp
+        state: >
+          {{ now().isoformat() if trigger.id == 'started' else this.state }}
+      - name: Kompressor förra stoppets längd
+        unique_id: nibe_compressor_last_off_duration
+        unit_of_measurement: min
+        state: >
+          {% if trigger.id == 'started' and trigger.from_state.last_changed %}
+            {{ ((now() - trigger.from_state.last_changed).total_seconds() / 60) | round(0) }}
+          {% else %}{{ this.state }}{% endif %}
+      - name: Kompressor stopporsak vid senaste stopp
+        unique_id: nibe_compressor_stop_reason_snapshot
+        state: >
+          {% if trigger.id == 'stopped' %}{{ states('sensor.nibe_kompressor_orsak') }}{% else %}{{ this.state }}{% endif %}
+
+  - sensor:
+      - name: Kompressor avstängd i
+        unique_id: nibe_compressor_off_minutes
+        unit_of_measurement: min
+        icon: mdi:timer-sand
+        availability: "{{ has_value('binary_sensor.compressor_status_31101') }}"
+        state: >
+          {% set c = states.binary_sensor.compressor_status_31101 %}
+          {{ 0 if c.state == 'on' else ((now() - c.last_changed).total_seconds() / 60) | round(0) }}
+
+      - name: Kompressor igång i
+        unique_id: nibe_compressor_on_minutes
+        unit_of_measurement: min
+        icon: mdi:timer-outline
+        availability: "{{ has_value('binary_sensor.compressor_status_31101') }}"
+        state: >
+          {% set c = states.binary_sensor.compressor_status_31101 %}
+          {{ 0 if c.state != 'on' else ((now() - c.last_changed).total_seconds() / 60) | round(0) }}
+
+      # Bästa gissning på varför kompressorn står still, i prioritetsordning
+      - name: Nibe kompressor orsak
+        unique_id: nibe_kompressor_orsak
+        icon: mdi:help-circle-outline
+        state: >
+          {% if not has_value('binary_sensor.compressor_status_31101') %}Pumpen svarar inte
+          {% elif is_state('binary_sensor.compressor_status_31101', 'on') %}Går
+          {% elif states('sensor.alarm_number_31976') | int(0) != 0 %}Larm {{ states('sensor.alarm_number_31976') }}
+          {% elif states('sensor.defrosting_eb100_ep14_31820') | int(0) != 0 %}Avfrostning
+          {% elif states('sensor.blocked_31133') | int(0) != 0 or states('sensor.blocked_compressors_32175') | int(0) != 0 %}Blockerad
+          {% elif states('sensor.compressor_time_to_start_eb100_ep14_31531') | int(0) > 0 %}Väntar på omstart ({{ states('sensor.compressor_time_to_start_eb100_ep14_31531') }} min)
+          {% elif is_state('sensor.priority_31029', 'OFF') %}Inget behov just nu
+          {% elif states('number.degree_minutes_40012') | float(0) > -60 %}Inget behov (gradminuter {{ states('number.degree_minutes_40012') | int }})
+          {% else %}Okänd, kontrollera pumpen
+          {% endif %}
+
+      - name: Nibe fas saknas
+        unique_id: nibe_phase_missing
+        icon: mdi:flash-alert
+        availability: >
+          {{ has_value('sensor.current_be1_30051') and has_value('sensor.current_be2_30049') and has_value('sensor.current_be3_30047') }}
+        state: >
+          {% set c = [states('sensor.current_be1_30051')|float(0), states('sensor.current_be2_30049')|float(0), states('sensor.current_be3_30047')|float(0)] %}
+          {% set ns = namespace(low=[]) %}
+          {% for v in c %}{% if v < 0.2 %}{% set ns.low = ns.low + ['L' ~ loop.index] %}{% endif %}{% endfor %}
+          {{ ns.low | join(', ') if ns.low and c | max > 2 else 'Nej' }}
+
+      - name: Nibe temperaturlyft
+        unique_id: nibe_delta_t
+        unit_of_measurement: "°C"
+        state: >
+          {{ (states('sensor.supply_line_bt2_30006')|float(0) - states('sensor.return_line_bt3_30008')|float(0)) | round(1) }}
+
+  - binary_sensor:
+      - name: Nibe eltillsats går
+        unique_id: nibe_eltillsats_gar
+        state: "{{ states('sensor.power_internal_additional_heat_31028') | float(0) > 0 }}"
+
+# Statistik över dygnet
+sensor:
+  - platform: history_stats
+    name: Kompressor drifttid idag
+    entity_id: binary_sensor.compressor_status_31101
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
+  - platform: history_stats
+    name: Kompressor starter idag
+    entity_id: binary_sensor.compressor_status_31101
+    state: "on"
+    type: count
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
+  - platform: history_stats
+    name: Eltillsats drifttid idag
+    entity_id: binary_sensor.nibe_eltillsats_gar
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
+
+
+# ---------------------------------------------------------------------
+# Heartbeat till healthchecks.io (larmar även om HA eller strömmen dör)
+# Skriv ping-adressen i secrets.yaml:  healthchecks_nibe: https://hc-ping.com/xxxx
+# ---------------------------------------------------------------------
+rest_command:
+  nibe_heartbeat:
+    url: !secret healthchecks_nibe
+    method: get
+
+# ---------------------------------------------------------------------
+# Larm
+# ---------------------------------------------------------------------
+automation:
+  - id: nibe_heartbeat
+    alias: Nibe – heartbeat
+    triggers:
+      - trigger: time_pattern
+        minutes: "/2"
+    conditions:
+      - condition: template
+        value_template: "{{ has_value('binary_sensor.compressor_status_31101') }}"
+    actions:
+      - action: rest_command.nibe_heartbeat
+
+  - id: nibe_comm_lost
+    alias: Nibe – pumpen svarar inte
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.compressor_status_31101
+        to: unavailable
+        for: "00:03:00"
+    actions:
+      - action: script.nibe_notify
+        data:
+          title: Värmepumpen svarar inte
+          message: >
+            Ingen kontakt på 3 minuter. Kontrollera säkringarna (alla tre faserna) och att pumpen har ström.
+          critical: true
+      - wait_for_trigger:
+          - trigger: state
+            entity_id: binary_sensor.compressor_status_31101
+            from: unavailable
+      - action: script.nibe_notify
+        data:
+          title: Värmepumpen svarar igen
+          message: Kontakten är tillbaka.
+
+  - id: nibe_phase_loss
+    alias: Nibe – fas saknas
+    triggers:
+      - trigger: template
+        value_template: "{{ states('sensor.nibe_fas_saknas') not in ['Nej', 'unavailable', 'unknown'] }}"
+        for: "00:02:00"
+    actions:
+      - action: script.nibe_notify
+        data:
+          title: "Ingen ström på fas {{ states('sensor.nibe_fas_saknas') }}"
+          message: >
+            Troligen en löst säkring. L1/L2/L3: {{ states('sensor.current_be1_30051') }} /
+            {{ states('sensor.current_be2_30049') }} / {{ states('sensor.current_be3_30047') }} A.
+          critical: true
+
+  - id: nibe_compressor_idle
+    alias: Nibe – kompressorn står still trots värmebehov
+    triggers:
+      - trigger: template
+        value_template: >
+          {{ is_state('binary_sensor.compressor_status_31101', 'off')
+             and states('number.degree_minutes_40012') | float(0) < states('input_number.nibe_dm_should_run') | float(-400) }}
+        for: "00:30:00"
+    actions:
+      - action: script.nibe_notify
+        data:
+          title: Kompressorn står still trots värmebehov
+          message: >
+            Avstängd i {{ states('sensor.kompressor_avstangd_i') }} min, gradminuter
+            {{ states('number.degree_minutes_40012') | int }}. Orsak enligt pumpen: {{ states('sensor.nibe_kompressor_orsak') }}.
+          critical: true
+
+  - id: nibe_pump_alarm
+    alias: Nibe – pumpen larmar
+    triggers:
+      - trigger: state
+        entity_id: sensor.alarm_number_31976
+      - trigger: state
+        entity_id: binary_sensor.class_1_alarm_32196
+        to: "on"
+    conditions:
+      - condition: template
+        value_template: "{{ states('sensor.alarm_number_31976') | int(0) != 0 or is_state('binary_sensor.class_1_alarm_32196', 'on') }}"
+    actions:
+      - action: script.nibe_notify
+        data:
+          title: "Värmepumpen larmar ({{ states('sensor.alarm_number_31976') }})"
+          message: Se pumpens display och larmlistan i manualen. Larmet kan återställas från panelen.
+          critical: true
+
+  - id: nibe_supply_low
+    alias: Nibe – låg framledning (frysvakt)
+    triggers:
+      - trigger: template
+        value_template: >
+          {{ states('sensor.current_outdoor_temperature_bt1_30002') | float(99) < 5
+             and states('sensor.supply_line_bt2_30006') | float(99) < states('input_number.nibe_supply_min') | float(18) }}
+        for: "00:15:00"
+    actions:
+      - action: script.nibe_notify
+        data:
+          title: Låg framledningstemperatur
+          message: >
+            Framledningen är {{ states('sensor.supply_line_bt2_30006') }} °C och det är
+            {{ states('sensor.current_outdoor_temperature_bt1_30002') }} °C ute. Tänk på garaget.
+
+  - id: nibe_add_heat
+    alias: Nibe – eltillsatsen går
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.nibe_eltillsats_gar
+        to: "on"
+        for: "00:10:00"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.nibe_notify_add_heat
+        state: "on"
+    actions:
+      - action: script.nibe_notify
+        data:
+          title: Eltillsatsen går
+          message: "{{ states('sensor.power_internal_additional_heat_31028') }} kW sedan 10 minuter."
+
+# ---------------------------------------------------------------------
+# Gemensamt notisscript. BYT notify.mobile_app_din_telefon mot din telefon
+# (Utvecklarverktyg -> Åtgärder -> sök "notify.mobile_app").
+# critical: true går igenom ljudlöst läge på iPhone och använder larmkanal på Android.
+# ---------------------------------------------------------------------
+script:
+  nibe_notify:
+    alias: Nibe – skicka notis
+    mode: queued
+    fields:
+      title: {}
+      message: {}
+      critical: {default: false}
+    sequence:
+      - action: notify.mobile_app_din_telefon
+        data:
+          title: "{{ title }}"
+          message: "{{ message }}"
+          data: >
+            {% if critical %}
+            {"push": {"sound": {"name": "default", "critical": 1, "volume": 1.0}},
+             "ttl": 0, "priority": "high", "channel": "alarm_stream"}
+            {% else %}{"group": "nibe"}{% endif %}
+      - action: logbook.log
+        data:
+          name: Nibe
+          message: "{{ title }}: {{ message }}"

@@ -1,7 +1,7 @@
 # Värmepumpen – egen app för Nibe S735 via Modbus TCP (prototyp 2)
 
 Vill du hellre köra Home Assistant (det vanligaste för Nibe), se mappen [`homeassistant`](../homeassistant).
-Den här appen är alternativet med egen kod. Kör inte båda mot pumpen samtidigt innan du testat att pumpen klarar det.
+Den här appen är alternativet med egen kod.
 
 En liten app som läser av din Nibe S735 över det lokala nätverket, visar allt på en webbsida
 som fungerar som app i mobilen, sparar historik och skickar push-larm till mobilen när något är fel.
@@ -12,8 +12,10 @@ som fungerar som app i mobilen, sparar historik och skickar push-larm till mobil
 - Hur länge kompressorn varit igång eller avstängd, förra stoppets längd, starter och drifttid idag,
   och en gissning på varför den står still: larm, avfrostning, blockerad, väntar på omstart eller inget behov.
 - Temperaturer: ute, fram- och returledning, varmvatten, frånluft, avluft med mera.
-- Ström per fas (L1, L2, L3) om strömkännarna BE1–BE3 är installerade.
-- Energi, drifttider, kompressorstarter och eltillsats.
+- El per dygn, uppdelat på värme, varmvatten och elpatron, och kostnad om du fyller i ditt elpris.
+- COP per timme, dygn och period, för värme och varmvatten var för sig. Se *El och COP* nedan.
+- Drifttider, kompressorstarter, avfrostningar, luftflöde, köldmedietemperaturer.
+- Export av alla dygn till CSV (öppnas i Excel).
 - Grafer för 6 timmar upp till en månad.
 - Ändra värmekurva, förskjutning, min/max framledning, varmvattenbehov, ventilation, driftläge
   och max eltillsats. Återställ larm.
@@ -23,14 +25,14 @@ som fungerar som app i mobilen, sparar historik och skickar push-larm till mobil
 
 ## Larm, och hur en löst säkring upptäcks
 
-S735 är trefasansluten. Beroende på vilken fas som försvinner märks det på olika sätt, så appen
-har flera larm som täcker varandra:
+Appen mäter inte strömmen på faserna, eftersom det kräver Nibes strömkännare. Den ser i stället följderna
+av en löst säkring. Flera larm täcker varandra:
 
 | Larm | Vad det fångar |
 |---|---|
 | **Värmepumpen svarar inte** | Pumpen har slutat svara 3 gånger i rad (cirka 1,5 min). Händer om fasen som matar styrningen försvinner, eller vid strömavbrott. |
-| **Ingen ström på fas Lx** | En fas visar 0 A medan de andra har last. Kräver strömkännarna BE1–BE3. |
 | **Kompressorn står still trots värmebehov** | Gradminuterna är under −400 och kompressorn har inte gått på 30 minuter. Fångar fallet där pumpen lever men kompressorn inte kan starta. |
+| **Kompressorn startar inte** | Pumpen begär start men kompressorn har inte kommit igång på 20 minuter. Varning, eftersom registret för begärd frekvens inte är kontrollerat mot en riktig S735. |
 | **Pumpen visar larm** | Pumpens eget larmnummer, inverterlarm eller klass 1-larm. |
 | **Låg framledning / retur** | Framledning under 18 °C eller retur under 15 °C när det är kallare än +5 ute. Det är det närmaste en frysvakt för garaget man kommer utan en egen givare där. |
 | **Lågt varmvatten** | Varmvatten topp under 35 °C. |
@@ -38,17 +40,42 @@ har flera larm som täcker varandra:
 
 Du får ett meddelande när larmet börjar och ett när det är över. Ett larm som pågår påminner var 2:a timme.
 
+**Det här upptäcks inte:** om säkringen löser på en fas som bara matar elpatronen fortsätter pumpen att svara
+och kompressorn att gå. Då märks det först när det blir så kallt att elpatronen behövs, som låg framledning
+eller gradminuter som fortsätter sjunka. Vilken fas som matar vad i din installation ser du i kopplingsschemat.
+
 **Viktigt:** om strömmen går i hela huset, eller om datorn som kör appen slocknar, kan appen inte
 skicka något. Därför finns en "dead man's switch" (se *Heartbeat* nedan). Den larmar när appen
 **slutar** höra av sig, så den täcker även de fallen. Slå på den.
 
 Alla gränser går att ändra i `config.toml`.
 
+## El och COP
+
+| Värde | Varifrån | Hur säkert |
+|---|---|---|
+| El till värme, varmvatten och elpatron | Pumpens energilogg, register 32292–32302 | Pumpens egen beräkning, inte en elmätare |
+| Avgiven värme | Energiloggen, register 32284–32286 | Pumpens egen beräkning |
+| COP per timme, dygn och period | Avgiven värme delat med el, ur energiloggen | Så bra som loggen är |
+| El under pågående timme | Aktuell effekt (32306), summerad av appen | Uppskattning, byts mot loggen när timmen är slut |
+| COP just nu | Flöde × temperaturlyft delat med kompressorns effekt | Uppskattning. Kräver att pumpen redovisar flödet (BF1) |
+
+Loggen gäller "senaste timmen". Appen läser den en gång i timmen, tio minuter över, så att inget räknas dubbelt.
+Är appen avstängd en timme saknas den timmen, och appen gissar inte.
+
+Två saker behöver kontrolleras mot den riktiga pumpen: att energiloggen finns i registren, och om
+elpatronens el redan ingår i "förbrukad energi för värme". Appen räknar med att den **inte** ingår och
+visar en jämförelse mot summerad effekt under *Energi*. Ligger den tydligt över 100 % de dygn då
+elpatronen gått räknas elen troligen dubbelt.
+
 ## Steg 1: Slå på Modbus i pumpen
 
 1. **Meny 5.2 – Nätverksinställningar:** se till att pumpen är ansluten till nätverket (kabel rekommenderas).
 2. **Meny 7.5.9 – Modbus TCP/IP:** aktivera. Pumpen lyssnar då på port 502.
 3. **Meny 3.1.13 – Anslutningar:** skriv upp pumpens IP-adress.
+   Läget *Endast läsning av Modbus* är på från början. Låt det vara på så länge du bara vill övervaka.
+   Stäng av det först när du vill ändra inställningar från appen.
+   Med *IP-adressbegränsning* kan du släppa in bara Raspberry Pi:n.
 4. Ge pumpen en fast IP i routern (DHCP-reservation), annars kan adressen ändras.
 
 Tips: med ett USB-minne i pumpen kan du i meny 7.5.9 välja *Exportera alla register*. Då får du
@@ -142,10 +169,11 @@ Det finns en simulerad S735 för att testa appen och larmen:
 
 ```bash
 venv/bin/python simulator.py                    # normal drift, port 5020
-venv/bin/python simulator.py --fault phase      # löst säkring på L2
+venv/bin/python simulator.py --fault start      # kompressorn startar inte, till exempel löst säkring
 venv/bin/python simulator.py --fault compressor # kompressorn står still med värmebehov
 venv/bin/python simulator.py --fault cycle      # kompressorn går av och på var 20:e sekund
 venv/bin/python simulator.py --fault alarm      # pumpen visar ett larm
+venv/bin/python simulator.py --fault readonly   # pumpen står i "Endast läsning av Modbus"
 ```
 
 Sätt `host = "127.0.0.1"` och `port = 5020` i `config.toml` medan du testar.
@@ -169,8 +197,9 @@ Testerna startar den simulerade pumpen och appen på riktigt. GitHub Actions kö
   vid start (`word_order = "auto"`) genom att läsa kompressorns drifttid, som är ett litet tal i en ny pump.
   Visar energi eller drifttider orimligt stora värden, sätt `word_order` till `high_first` eller `low_first`.
 - Register för tillbehör som inte finns svarar med fel eller "saknas" och visas inte på översikten.
-- Historiken sparas i SQLite (`data/nibe.db`) och rensas efter 400 dagar.
-- API: `/api/status`, `/api/history?keys=supply,return&hours=24`, `/api/events`, `/api/registers?q=...`,
+- Historiken sparas i SQLite (`data/nibe.db`) och rensas efter 400 dagar. Energin per timme sparas för alltid.
+- API: `/api/status`, `/api/history?keys=supply,return&hours=24`, `/api/energy?days=30`, `/api/energy/2026-12-22`,
+  `/api/energy.csv`, `/api/events`, `/api/registers?q=...`,
   `/api/registers/{nr}` (GET läser, POST skriver). Bra om du vill koppla in Home Assistant eller något annat senare.
 
 ## Filer
@@ -180,6 +209,7 @@ app/main.py           webbserver och avläsning var 30:e sekund
 app/modbus_client.py  läsning och skrivning över Modbus TCP
 app/registers.py      vilka register som visas och vilka inställningar som har egna reglage
 app/alerts.py         larmregler, ntfy och heartbeat
+app/energy.py         el per timme och dygn, COP
 app/store.py          historik i SQLite
 app/static/           själva appen (en sida)
 simulator.py          låtsaspump för test

@@ -21,15 +21,18 @@ ntfy_topic = ""
 # Skapa en gratis check på https://healthchecks.io och klistra in ping-adressen här.
 heartbeat_url = ""
 
+[energy]
+# Ditt elpris i kronor per kWh, allt inräknat (elhandel, elnät, skatt och moms). 0 = visa ingen kostnad.
+price_per_kwh = 0
+
 [alerts]
 # Antal missade avläsningar i rad innan "pumpen svarar inte" larmar (3 x 30 s = 1,5 min)
 comm_fail_count = 3
 # Kompressorn borde gå: gradminuter under detta värde utan att kompressorn gått på så här många minuter
 dm_should_run = -400
 compressor_idle_minutes = 30
-# Fasbortfall via strömkännare BE1-BE3: en fas under min_amp medan en annan ligger över other_amp
-phase_min_amp = 0.2
-phase_other_amp = 2.0
+# Pumpen begär att kompressorn ska gå men den startar inte, i så här många minuter
+start_fail_minutes = 20
 # Frysvakt (framledning och retur). Garaget har ingen egen givare i pumpen.
 supply_min_c = 18.0
 return_min_c = 15.0

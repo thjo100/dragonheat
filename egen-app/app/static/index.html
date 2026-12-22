@@ -2,366 +2,442 @@
 <html lang="sv">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f1720">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#7a2412">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/icon.svg">
 <title>Värmepumpen</title>
 <style>
-  :root {
-    --bg: #f4f5f2; --card: #ffffff; --ink: #1b2026; --muted: #6a727b; --line: #e3e5e0;
-    --ok: #2f8a57; --warn: #c27a12; --bad: #c2382f; --accent: #2a62b8; --heat: #d0532b; --cold: #3a7fc4;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #0f1720; --card: #17212c; --ink: #e8ecef; --muted: #93a0ad; --line: #253241;
-      --ok: #4cb47a; --warn: #e3a23b; --bad: #ef6a5f; --accent: #6b9ee8; --heat: #f07c55; --cold: #6aaaf0; }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
-  header { padding: 18px 16px 6px; max-width: 1100px; margin: 0 auto; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-  header h1 { margin: 0; font-size: 20px; letter-spacing: -.01em; }
-  header small { color: var(--muted); }
-  nav { max-width: 1100px; margin: 0 auto; padding: 0 12px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-  nav::-webkit-scrollbar { display: none; }
-  nav button { border: 0; background: none; color: var(--muted); padding: 8px 10px; font: inherit; border-radius: 8px; cursor: pointer; white-space: nowrap; }
-  nav button.on { color: var(--ink); background: var(--card); font-weight: 600; }
-  main { max-width: 1100px; margin: 0 auto; padding: 10px 12px 40px; }
-  .grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
-  .wide { grid-column: 1 / -1; }
-  .label { color: var(--muted); font-size: 12.5px; }
-  .big { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-  .unit { font-size: 14px; color: var(--muted); font-weight: 500; margin-left: 2px; }
-  .sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
-  .hero { display: flex; align-items: center; gap: 14px; }
-  .dot { width: 16px; height: 16px; border-radius: 50%; flex: none; }
-  .dot.ok { background: var(--ok); box-shadow: 0 0 0 5px color-mix(in srgb, var(--ok) 20%, transparent); }
-  .dot.idle { background: var(--muted); }
-  .dot.bad { background: var(--bad); box-shadow: 0 0 0 5px color-mix(in srgb, var(--bad) 25%, transparent); animation: pulse 1.4s infinite; }
-  @keyframes pulse { 50% { opacity: .45; } }
-  .hero .big { font-size: 22px; }
-  .alert { border-left: 4px solid var(--bad); }
-  .alert.warning { border-left-color: var(--warn); }
-  .alert.info { border-left-color: var(--accent); }
-  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 22px 2px 8px; font-weight: 600; }
-  .phases { display: flex; gap: 10px; }
-  .phase { flex: 1; text-align: center; }
-  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 6px; }
-  .bar i { display: block; height: 100%; background: var(--accent); }
-  .bar.zero i { background: var(--bad); }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  td, th { padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-  th { color: var(--muted); font-weight: 500; font-size: 12.5px; }
-  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  input, select, button.act { font: inherit; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
-  button.act { background: var(--accent); color: #fff; border-color: var(--accent); cursor: pointer; }
-  button.act.ghost { background: transparent; color: var(--accent); }
-  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .setting { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-  .setting:last-child { border-bottom: 0; }
-  .chart { width: 100%; height: 190px; display: block; }
-  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin-top: 4px; }
-  .legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
-  .muted { color: var(--muted); }
+  :root { color-scheme: light dark;
+    --bg: light-dark(#fff, #14100f); --panel: light-dark(#f7f1ee, #211a18); --ink: light-dark(#231815, #f4ebe7);
+    --muted: light-dark(#6d5d57, #b3a19a); --line: light-dark(#e4d8d2, #3a2e2a);
+    --top: light-dark(#7a2412, #3d150c); --top-ink: #fff; --top-muted: #f0cfc4;
+    --heat: light-dark(#c8431a, #e05a30); --water: light-dark(#2a7fc0, #4a98da); --add: light-dark(#b58100, #b98e10);
+    --rest: light-dark(#a3958f, #75665f);
+    --ok: light-dark(#1f7a45, #56bd82); --bad: light-dark(#b3261e, #ff8a7d); --accent: light-dark(#7a2412, #f0a58d); --on-accent: light-dark(#fff, #2a0f08); }
+  :root[data-theme=light] { color-scheme: light; } :root[data-theme=dark] { color-scheme: dark; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); overflow-x: clip; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding-inline: 16px; }
+  .top { background: var(--top); color: var(--top-ink); }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 16px; }
+  h1 { margin: 0; font-size: 20px; } header small { color: var(--top-muted); font-size: 13px; text-align: right; }
+  nav { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding-block: 8px 0; }
+  nav button { border: 0; background: none; color: var(--top-muted); padding: 10px 12px; min-height: 44px; font: inherit; cursor: pointer; white-space: nowrap; border-radius: 8px 8px 0 0; flex: none; }
+  nav button[aria-selected=true] { background: var(--bg); color: var(--ink); font-weight: 600; }
+  :focus-visible { outline: 3px solid var(--water); outline-offset: 2px; }
+  main { padding-block: 20px 56px; }
+  h2 { font-size: 21px; line-height: 1.2; margin: 36px 0 12px; } section > h2:first-child { margin-top: 0; }
+  h3 { font-size: 16px; margin: 0 0 4px; }
+  p { margin: 0 0 10px; max-width: 68ch; }
+  .muted, .sub { color: var(--muted); } .sub { font-size: 14px; }
   .hidden { display: none !important; }
-  .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 14px; border-radius: 10px; font-size: 14px; }
+  .panel { background: var(--panel); border-radius: 14px; padding: 16px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .between { justify-content: space-between; }
+
+  .state { display: flex; gap: 14px; align-items: center; }
+  .dot { width: 18px; height: 18px; border-radius: 50%; flex: none; background: var(--rest); }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
+  .state b { font-size: 21px; line-height: 1.25; display: block; }
+  .alert { background: var(--panel); border-radius: 14px; padding: 14px 16px; margin-top: 10px; }
+  .alert.critical { background: light-dark(#fbe3e0, #4a1712); } .alert.warning { background: light-dark(#fbeecb, #41310a); }
+
+  /* El in, värme ut */
+  .cop { margin-top: 20px; display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 8px 32px; align-items: center; }
+  .cop .num { font-size: clamp(64px, 14vw, 104px); font-weight: 700; line-height: 1.15; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .flow { display: grid; gap: 14px; } .flow .lab { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+  .flow .lab b { white-space: nowrap; }
+  .hbar { display: flex; gap: 2px; height: 44px; } .hbar i { display: block; border-radius: 0 4px 4px 0; }
+  .heat { background: var(--heat); } .water { background: var(--water); } .add { background: var(--add); } .rest { background: var(--rest); }
+  @media (max-width: 640px) { .cop { grid-template-columns: minmax(0, 1fr); } }
+
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 18px 20px; margin: 0; }
+  .facts > div { border-top: 1px solid var(--line); padding-top: 8px; }
+  .facts dt { color: var(--muted); font-size: 14px; } .facts dd { margin: 0; }
+  .facts .v { font-size: 25px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .facts .u { font-size: 15px; color: var(--muted); font-weight: 500; margin-left: 3px; }
+
+  .legend { display: flex; gap: 6px 16px; flex-wrap: wrap; font-size: 14px; color: var(--muted); margin: 8px 0; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .bars { display: flex; align-items: flex-end; gap: 2px; height: 200px; border-bottom: 1px solid var(--line); }
+  .bars button { flex: 1; max-width: 48px; height: 100%; border: 0; padding: 0; background: none; cursor: pointer; display: flex; flex-direction: column-reverse; gap: 2px; border-radius: 4px 4px 0 0; }
+  .bars button > i { display: block; width: 100%; max-width: 24px; margin-inline: auto; flex: none; } .bars button > i:last-child { border-radius: 4px 4px 0 0; }
+  .bars button:hover, .bars button[aria-pressed=true] { background: var(--line); }
+  .axis { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .chart { width: 100%; height: 200px; display: block; touch-action: pan-y; }
+  .chart text { font-size: 12px; fill: var(--muted); } .chart .grid { stroke: var(--line); }
+  .chartbox { padding-block: 14px; border-top: 1px solid var(--line); }
+  .read { min-height: 24px; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  td, th { padding: 9px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 14px; }
+  .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  summary { cursor: pointer; padding: 12px 0; font-weight: 600; } details { border-top: 1px solid var(--line); margin-top: 16px; }
+  input, select, button.act, a.act { font: inherit; min-height: 44px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  input[type=checkbox] { min-height: 0; width: 20px; height: 20px; vertical-align: -4px; }
+  button.act { background: var(--accent); color: var(--on-accent); border-color: var(--accent); cursor: pointer; }
+  button.ghost, a.act { background: transparent; color: var(--accent); text-decoration: none; display: inline-flex; align-items: center; }
+  .setting { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .toast { position: fixed; bottom: 16px; left: 16px; right: 16px; margin: auto; max-width: 480px; background: var(--ink); color: var(--bg); padding: 12px 16px; border-radius: 10px; }
+  dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--ink); max-width: 380px; width: 90%; }
+  dialog::backdrop { background: #0008; }
+  .scan td:first-child { width: 38%; }
+  a { color: var(--accent); }
 </style>
 </head>
 <body>
-<header>
-  <h1>Värmepumpen</h1>
-  <small id="updated">Ansluter…</small>
-</header>
-<nav id="tabs">
-  <button data-tab="overview" class="on">Översikt</button>
-  <button data-tab="charts">Grafer</button>
-  <button data-tab="settings">Inställningar</button>
-  <button data-tab="events">Händelser</button>
-  <button data-tab="all">Alla register</button>
-</nav>
-<main>
-  <!-- ÖVERSIKT -->
+<div class="top"><div class="wrap">
+  <header><h1>Värmepumpen</h1><small id="updated" role="status">Ansluter…</small></header>
+  <nav id="tabs" role="tablist">
+    <button role="tab" data-tab="overview" aria-selected="true">Idag</button>
+    <button role="tab" data-tab="energy" aria-selected="false">El och COP</button>
+    <button role="tab" data-tab="charts" aria-selected="false">Grafer</button>
+    <button role="tab" data-tab="settings" aria-selected="false">Styrning</button>
+    <button role="tab" data-tab="events" aria-selected="false">Händelser</button>
+    <button role="tab" data-tab="all" aria-selected="false">Alla register</button>
+  </nav>
+</div></div>
+<main class="wrap">
   <section id="overview">
-    <div class="grid">
-      <div class="card wide hero"><span class="dot idle" id="heroDot"></span>
-        <div><div class="big" id="heroText">–</div><div class="sub" id="heroSub"></div></div>
-      </div>
-      <div id="alerts" class="wide grid" style="grid-template-columns:1fr"></div>
-    </div>
-
-    <h2>Kompressorn</h2>
-    <div class="grid" id="comp"></div>
-
-    <h2>Temperaturer</h2>
-    <div class="grid" id="temps"></div>
-
-    <h2>Drift</h2>
-    <div class="grid" id="ops"></div>
-
-    <h2>Ström per fas</h2>
-    <div class="card" id="phaseCard">
-      <div class="phases" id="phases"></div>
-      <div class="sub" id="phaseNote"></div>
-    </div>
-
-    <h2>Energi och räknare</h2>
-    <div class="grid" id="energy"></div>
+    <div class="state"><span class="dot" id="dot"></span><div><b id="stateText">Hämtar data…</b><span class="sub" id="stateSub"></span></div></div>
+    <div id="alerts"></div>
+    <div id="cop"></div>
+    <h2>Just nu</h2><dl class="facts" id="now"></dl>
+    <h2>Kompressorn</h2><dl class="facts" id="comp"></dl>
+    <h2>Temperaturer</h2><dl class="facts" id="temps"></dl>
+    <h2>Luft och köldmedium</h2><dl class="facts" id="air"></dl>
+    <h2>Räknare sedan installationen</h2><dl class="facts" id="totals"></dl>
   </section>
 
-  <!-- GRAFER -->
+  <section id="energy" class="hidden">
+    <div class="row between"><h2 style="margin:0">El per dygn</h2>
+      <div class="row"><label class="sub" for="days">Period</label>
+        <select id="days"><option value="7">7 dygn</option><option value="30" selected>30 dygn</option><option value="90">90 dygn</option><option value="365">1 år</option></select></div></div>
+    <div id="energyBody"></div>
+    <details><summary>Så räknas det, och hur säkert det är</summary>
+      <p><b>Från pumpens energilogg:</b> el till värme, varmvatten och elpatron, och avgiven värme. Det är pumpens egen beräkning, inte en elmätare.</p>
+      <p><b>Räknat av appen:</b> COP är avgiven värme delat med el. "Med elpatron" räknar in elpatronens el och värme också.</p>
+      <p><b>Ej uppdelat:</b> timmar där loggen saknas, till exempel den pågående. Då summeras pumpens uppgift om aktuell effekt.</p>
+      <p><b>Uppskattning:</b> "COP just nu" räknas ur flöde och temperaturlyft. Den visas bara om pumpen redovisar flödet, och svänger mer än dygnsvärdet.</p>
+      <p id="check"></p>
+    </details>
+  </section>
+
   <section id="charts" class="hidden">
-    <div class="row" style="margin:6px 0 10px">
-      <span class="muted">Period:</span>
-      <select id="hours"><option value="6">6 timmar</option><option value="24" selected>1 dygn</option><option value="168">1 vecka</option><option value="720">1 månad</option></select>
-    </div>
-    <div class="grid" style="grid-template-columns:1fr" id="chartList"></div>
+    <div class="row"><label for="hours">Period</label>
+      <select id="hours"><option value="6">6 timmar</option><option value="24" selected>1 dygn</option><option value="168">1 vecka</option><option value="720">1 månad</option></select></div>
+    <div id="chartList" style="margin-top:12px"></div>
   </section>
 
-  <!-- INSTÄLLNINGAR -->
   <section id="settings" class="hidden">
-    <div class="card" id="writeOff">Ändringar från appen är avstängda. Sätt <code>write_password</code> i config.toml för att slå på dem.</div>
+    <div class="panel" style="margin-bottom:20px"><h3>Pumpen måste tillåta ändringar</h3>
+      <p style="margin:0">Så länge <b>Endast läsning av Modbus</b> är på i pumpens meny 7.5.9 säger pumpen nej till allt du ändrar här. Övervakning, COP och larm fungerar ändå.</p></div>
+    <p id="writeOff">Ändringar från appen är avstängda. Sätt <code>write_password</code> i config.toml för att slå på dem.</p>
     <div id="writeOn" class="hidden">
-      <div class="card"><div class="row"><span class="label">Lösenord för ändringar</span><input type="password" id="pw" autocomplete="current-password" style="flex:1;min-width:140px"></div></div>
-      <h2>Vanliga inställningar</h2>
-      <div class="card" id="settingList"></div>
+      <div class="row"><label for="pw">Lösenord för ändringar</label><input type="password" id="pw" autocomplete="current-password" style="flex:1;min-width:160px"></div>
+      <h2>Inställningar</h2><div id="settingList"></div>
       <h2>Snabbval</h2>
-      <div class="card row">
-        <button class="act ghost" onclick="writeReg(40023, 1, 'Återställ larm')">Återställ larm</button>
-        <span class="muted">Fler skrivbara register finns under Alla register.</span>
-      </div>
+      <div class="row"><button class="act" id="boost">Mer varmvatten</button><button class="act ghost" id="resetAlarm">Återställ larm</button></div>
     </div>
   </section>
 
-  <!-- HÄNDELSER -->
-  <section id="events" class="hidden">
-    <div class="card"><table><thead><tr><th>Tid</th><th>Händelse</th></tr></thead><tbody id="eventRows"></tbody></table></div>
-  </section>
+  <section id="events" class="hidden"><h2>Händelser</h2><table><thead><tr><th>Tid</th><th>Händelse</th></tr></thead><tbody id="eventRows"></tbody></table></section>
 
-  <!-- ALLA REGISTER -->
   <section id="all" class="hidden">
-    <div class="card row" style="margin-bottom:10px">
-      <input id="q" placeholder="Sök, t.ex. compressor, BT7 eller 40027" style="flex:1;min-width:200px">
-      <label class="muted"><input type="checkbox" id="onlyW"> bara skrivbara</label>
-    </div>
-    <div class="card"><table><thead><tr><th>Nr</th><th>Namn</th><th class="num">Värde</th><th></th></tr></thead><tbody id="regRows"></tbody></table>
-    <div class="sub">Listan innehåller alla register som S735-modellen känner till. Register för tillbehör du inte har svarar med fel eller saknat värde.</div></div>
+    <h2>Alla register</h2>
+    <div class="row"><input id="q" aria-label="Sök register" placeholder="Sök, t.ex. compressor eller 40027" style="flex:1;min-width:200px">
+      <label><input type="checkbox" id="onlyW"> bara skrivbara</label></div>
+    <table style="margin-top:10px"><thead><tr><th>Nr</th><th>Namn</th><th class="n">Värde</th><th></th></tr></thead><tbody id="regRows"></tbody></table>
+    <p class="sub">Listan gäller hela S735-modellen. Register för tillbehör du inte har svarar med fel eller saknat värde.</p>
   </section>
 </main>
-<div class="toast hidden" id="toast"></div>
-<dialog id="dlg" style="border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);max-width:360px;width:90%">
-  <form method="dialog">
-    <div id="dlgText" style="margin-bottom:10px"></div>
-    <input id="dlgInput" style="width:100%;margin-bottom:12px">
-    <div class="row" style="justify-content:flex-end"><button class="act ghost" value="cancel">Avbryt</button><button class="act" value="ok" id="dlgOk">OK</button></div>
-  </form>
-</dialog>
+<div class="toast hidden" id="toast" role="status"></div>
+<dialog id="dlg"><form method="dialog">
+  <p id="dlgText"></p><input id="dlgInput" aria-label="Värde" style="width:100%;margin-bottom:12px">
+  <div class="row" style="justify-content:flex-end"><button class="act ghost" value="cancel">Avbryt</button><button class="act" value="ok">OK</button></div>
+</form></dialog>
 
 <script>
+{
 const $ = s => document.querySelector(s);
-let S = null;
-
-const fmt = (v, d = 1) => v === null || v === undefined ? '–' : (typeof v === 'number' ? v.toLocaleString('sv-SE', { maximumFractionDigits: d }) : v);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const has = v => v !== null && v !== undefined;
+const fmt = (v, d = 1) => !has(v) ? '–' : typeof v === 'number' ? v.toLocaleString('sv-SE', { maximumFractionDigits: d }) : v;
+const fix = (v, d) => !has(v) ? '–' : v.toLocaleString('sv-SE', { minimumFractionDigits: d, maximumFractionDigits: d });
+const api = async p => { const r = await fetch(p); if (!r.ok) throw new Error(r.status); return r.json(); };
+const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dayName = (s, o = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(s + 'T12:00').toLocaleDateString('sv-SE', o);
+const span = m => !has(m) ? '–' : m < 90 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+let S = null, E = null, picked = null;
 const val = k => S?.values?.[k]?.value;
-const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); setTimeout(() => t.classList.add('hidden'), 3500); };
 
-document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
-  document.querySelectorAll('main > section').forEach(s => s.classList.toggle('hidden', s.id !== b.dataset.tab));
-  if (b.dataset.tab === 'charts') loadCharts();
-  if (b.dataset.tab === 'events') loadEvents();
-  if (b.dataset.tab === 'all') searchRegs();
-});
+let toastT;
+const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 6000); };
 
-function tile(label, v, unit, sub = '', d = 1) {
-  return `<div class="card"><div class="label">${label}</div><div class="big">${fmt(v, d)}${v === null || v === undefined ? '' : `<span class="unit">${unit}</span>`}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
+// [rubrik, värde, enhet, förklaring, decimaler]. Rader utan värde visas inte.
+const facts = (el, rows) => { $(el).innerHTML = rows.filter(r => has(r[1])).map(([l, v, u, s, d]) =>
+  `<div><dt>${l}</dt><dd><span class="v">${fmt(v, d ?? 1)}</span><span class="u">${u || ''}</span>${s ? `<div class="sub">${s}</div>` : ''}</dd></div>`).join('') || '<div class="muted">Inga värden än.</div>'; };
+
+// ---------- idag ----------
+const PARTS = [['heat_in', 'heat', 'Värme'], ['hw_in', 'water', 'Varmvatten'], ['add', 'add', 'Elpatron'], ['unsplit', 'rest', 'Ej uppdelat']];
+const legend = parts => `<div class="legend">${parts.map(p => `<span><i class="${p[1]}"></i>${p[2]}</span>`).join('')}</div>`;
+
+function copPicture(d, title) {
+  const inn = d.heat_in + d.hw_in, out = d.heat_out + d.hw_out, max = Math.max(inn, out, .01);
+  const bar = parts => `<div class="hbar">${parts.filter(p => p[0] > 0).map(p => `<i class="${p[1]}" style="width:${p[0] / max * 100}%"></i>`).join('')}</div>`;
+  return `<div class="cop"><div><div class="num">${fix(d.cop, 1)}</div><b>COP ${title}</b></div>
+    <div class="flow"><div><div class="lab"><span>El till värmepumpen</span><b>${fix(inn, 1)} kWh</b></div>${bar([[d.heat_in, 'heat'], [d.hw_in, 'water']])}</div>
+    <div><div class="lab"><span>Värme till huset och varmvattnet</span><b>${fix(out, 1)} kWh</b></div>${bar([[d.heat_out, 'heat'], [d.hw_out, 'water']])}</div>
+    ${legend(PARTS.slice(0, 2))}</div></div>`;
 }
 
-function render() {
-  const online = S.online;
-  const compOn = val('compressor_status') === 1 || (val('compressor_freq') || 0) > 0;
-  const addHeat = (val('add_heat_power') || 0) > 0;
+function renderToday() {
+  const online = S.online, on = S.compressor?.on, add = (val('add_heat_power') || 0) > 0;
   const crit = S.alerts.some(a => a.level === 'critical');
-  const dot = $('#heroDot');
-  dot.className = 'dot ' + (!online || crit ? 'bad' : compOn ? 'ok' : 'idle');
-  const prio = S.values.priority?.text || '';
-  if (!online) { $('#heroText').textContent = 'Pumpen svarar inte'; $('#heroSub').textContent = S.error || ''; }
-  else if (compOn) {
-    $('#heroText').textContent = `Kompressorn går · ${fmt(val('compressor_freq'), 0)} Hz`;
-    $('#heroSub').textContent = `Prioritet: ${prio} · ${fmt(val('compressor_power'), 0)} W in${addHeat ? ' · eltillsats ' + fmt(val('add_heat_power')) + ' kW' : ''}`;
-  } else {
-    $('#heroText').textContent = addHeat ? 'Kompressorn står still, eltillsats går' : 'Kompressorn står still';
-    $('#heroSub').textContent = `${S.reason || ''} · avstängd i ${S.compressor?.state_minutes ?? '–'} min · gradminuter ${fmt(val('degree_minutes'), 0)}`;
-  }
+  $('#dot').className = 'dot ' + (!online || crit ? 'bad' : on ? 'ok' : '');
+  const doing = { 20: 'varmvatten', 30: 'värme' }[S.values.priority?.raw];
+  $('#stateText').textContent = !S.updated && !S.error ? 'Hämtar data…' : !online ? 'Pumpen svarar inte' : on ? `Kompressorn går${doing ? ' och gör ' + doing : ''}` : add ? 'Kompressorn står still, elpatronen går' : 'Kompressorn står still';
+  $('#stateSub').textContent = !online ? (S.error || '') : on ? `Igång i ${span(S.compressor.state_minutes)}${add ? ', elpatronen hjälper till med ' + fmt(val('add_heat_power')) + ' kW' : ''}` : `${S.reason}. Avstängd i ${span(S.compressor?.state_minutes)}`;
   $('#updated').textContent = S.updated ? 'Uppdaterad ' + new Date(S.updated * 1000).toLocaleTimeString('sv-SE') : 'Ingen data än';
+  $('#alerts').innerHTML = S.alerts.map(a => `<div class="alert ${esc(a.level)}"><b>${esc(a.title)}</b><div>${esc(a.message)}</div><div class="sub">Sedan ${new Date(a.since * 1000).toLocaleString('sv-SE')}</div></div>`).join('');
 
-  $('#alerts').innerHTML = S.alerts.map(a => `<div class="card alert ${a.level}"><b>${a.title}.</b> <span class="muted">${a.message}</span><div class="sub">Sedan ${new Date(a.since * 1000).toLocaleString('sv-SE')}</div></div>`).join('');
+  const days = E?.days || [], today = days.find(d => d.date === localDay()), i = days.indexOf(today), prev = i > 0 ? days[i - 1] : null;
+  const shown = has(today?.cop) ? [today, 'hittills idag'] : has(prev?.cop) ? [prev, 'igår'] : null;
+  $('#cop').innerHTML = shown ? copPicture(...shown) : '<p class="muted" style="margin-top:20px">COP visas när pumpens energilogg har lästs första gången, drygt en timme efter start.</p>';
 
+  facts('#now', [
+    ['El idag', today?.total, 'kWh', prev ? `Igår ${fix(prev.total, 1)} kWh hela dygnet` : ''],
+    ['varav elpatron', today?.add, 'kWh', prev ? `Igår ${fix(prev.add, 1)} kWh` : ''],
+    ['Kostnad idag', today?.cost, 'kr', '', 0],
+    ['Effekt', val('power_now'), 'kW', `Kompressorn ${fmt(val('compressor_power'), 0)} W`, 2],
+    ['Elpatron', val('add_heat_power'), 'kW', `Högst ${fmt(val('max_add_heat'))} kW`, 2],
+    ['COP just nu', S.live?.cop, '', `Uppskattat, cirka ${fmt(S.live?.heat_kw)} kW värme`],
+    ['Gradminuter', val('degree_minutes'), '', `Elpatronen startar när underskottet blir för stort`, 0],
+  ]);
   const c = S.compressor || {};
-  $('#comp').innerHTML = [
-    tile(c.on ? 'Igång i' : 'Avstängd i', c.state_minutes, 'min', c.on ? '' : 'Orsak: ' + (S.reason || '–'), 0),
-    tile('Förra stoppet', c.last_off_minutes, 'min', '', 0),
-    tile('Förra driftperioden', c.last_on_minutes, 'min', c.last_stop_reason ? 'Stannade: ' + c.last_stop_reason : '', 0),
-    tile('Drifttid idag', c.runtime_today_h, 'h', `${c.starts_today ?? 0} starter idag`, 1),
-  ].join('');
-
-  const t = [
-    ['Ute (BT1)', 'outdoor'], ['Framledning (BT2)', 'supply', `Beräknad ${fmt(val('calc_supply'))} °C`], ['Retur (BT3)', 'return'],
-    ['Varmvatten topp (BT7)', 'hw_top'], ['Varmvatten laddning (BT6)', 'hw_charge'], ['Frånluft (BT20)', 'exhaust_air'],
-    ['Avluft (BT21)', 'extract_air'], ['Rum', 'room'], ['Framledning system 2', 'supply_sys2'], ['Retur system 2', 'return_sys2'],
-    ['Hetgas (BT14)', 'discharge'], ['Suggas (BT17)', 'suction'],
-  ];
-  $('#temps').innerHTML = t.filter(x => val(x[1]) !== null && val(x[1]) !== undefined).map(x => tile(x[0], val(x[1]), '°C', x[2] || '')).join('');
-
-  $('#ops').innerHTML = [
-    tile('Gradminuter', val('degree_minutes'), 'GM', 'Negativt = värmebehov', 0),
-    tile('Kompressorfrekvens', val('compressor_freq'), 'Hz', '', 0),
-    tile('Kompressor eleffekt', val('compressor_power'), 'W', '', 0),
-    tile('Eltillsats', val('add_heat_power'), 'kW', `Max ${fmt(val('max_add_heat'))} kW`, 2),
-    tile('Cirkulationspump GP1', val('gp1_speed'), '%', '', 0),
-    tile('Laddpump', val('charge_pump_speed'), '%', '', 0),
-    tile('Fläkt', val('fan_speed'), '%', '', 0),
-    tile('Värmekurva', val('heat_curve'), '', `Förskjutning ${fmt(val('heat_offset'), 0)}`, 0),
-  ].join('');
-
-  const cur = [val('current_l1'), val('current_l2'), val('current_l3')];
-  if (cur.every(c => typeof c === 'number')) {
-    const fuse = val('fuse') || 20;
-    $('#phases').innerHTML = cur.map((c, i) => `<div class="phase"><div class="label">L${i + 1}</div><div class="big">${fmt(c)}<span class="unit">A</span></div><div class="bar ${c < 0.2 ? 'zero' : ''}"><i style="width:${Math.min(100, c / fuse * 100)}%"></i></div></div>`).join('');
-    $('#phaseNote').textContent = `Hela husets ström mätt vid huvudsäkringen (${fuse} A). En fas på 0 A betyder oftast en löst säkring.`;
-  } else {
-    $('#phases').innerHTML = '';
-    $('#phaseNote').textContent = 'Strömkännare (BE1–BE3) verkar inte vara installerade. Fasbortfall upptäcks då genom att pumpen slutar svara, larmar eller att kompressorn står still trots värmebehov.';
-  }
-
-  $('#energy').innerHTML = [
-    tile('Effekt just nu', val('power_now'), 'kW', '', 2),
-    tile('Total energi', val('energy_total'), 'kWh', '', 0),
-    tile('Kompressor drifttid', val('runtime_compressor'), 'h', `varav varmvatten ${fmt(val('runtime_compressor_hw'), 0)} h`, 0),
-    tile('Kompressorstarter', val('compressor_starts'), '', '', 0),
-    tile('Eltillsats drifttid', val('runtime_add_heat'), 'h', '', 1),
-  ].join('');
-
-  // inställningar
-  $('#writeOff').classList.toggle('hidden', S.write_enabled);
-  $('#writeOn').classList.toggle('hidden', !S.write_enabled);
-  if (S.write_enabled && !$('#settingList').dataset.built) buildSettings();
+  facts('#comp', [
+    ['Frekvens', val('compressor_freq'), 'Hz', '', 0],
+    ['Drifttid idag', today?.comp_h ?? c.runtime_today_h, 'h', `${today?.starts ?? c.starts_today ?? 0} starter`],
+    ['Förra stoppet', c.last_off_minutes, 'min', c.last_stop_reason ? 'Orsak: ' + esc(c.last_stop_reason) : '', 0],
+    ['Förra driftperioden', c.last_on_minutes, 'min', '', 0],
+    ['Avfrostning idag', today?.defrost_min, 'min', `${today?.defrosts ?? 0} gånger`, 0],
+  ]);
+  facts('#temps', [
+    ['Ute', val('outdoor'), '°C', `Medel ${fmt(val('outdoor_avg'))} °C`], ['Framledning', val('supply'), '°C', `Pumpen siktar på ${fmt(val('calc_supply'))} °C`],
+    ['Retur', val('return'), '°C'], ['Rum', val('room'), '°C'], ['Varmvatten, topp', val('hw_top'), '°C'], ['Varmvatten, laddning', val('hw_charge'), '°C'],
+    ['Framledning system 2', val('supply_sys2'), '°C'], ['Retur system 2', val('return_sys2'), '°C'],
+  ]);
+  facts('#air', [
+    ['Frånluft från rummen', val('exhaust_air'), '°C'], ['Avluft ut ur huset', val('extract_air'), '°C', 'Kallare avluft = mer värme återvunnen'],
+    ['Luftflöde', val('airflow'), 'm³/h', '', 0], ['Fläkt', val('fan_speed'), '%', '', 0],
+    ['Flöde i värmesystemet', val('flow'), 'l/min'], ['Cirkulationspump', val('gp1_speed'), '%', '', 0],
+    ['Förångare', val('evaporator'), '°C'], ['Förångning / kondensering', has(val('low_press_dew')) ? `${fmt(val('low_press_dew'))} / ${fmt(val('high_press_dew'))}` : null, '°C'],
+    ['Hetgas', val('discharge'), '°C'], ['Inverter', val('inverter_temp'), '°C'],
+  ]);
+  const h = val('runtime_compressor'), st = val('compressor_starts');
+  facts('#totals', [
+    ['Kompressor', h, 'h', `varav varmvatten ${fmt(val('runtime_compressor_hw'), 0)} h`, 0],
+    ['Starter', st, '', st > 0 && has(h) ? `${fmt(h / st)} h drift per start` : '', 0], ['Elpatron', val('runtime_add_heat'), 'h'],
+    ['Värme från kompressorn', val('heat_total_comp'), 'kWh', '', 0], ['Varmvatten från kompressorn', val('hw_total_comp'), 'kWh', '', 0],
+  ]);
 }
 
+// ---------- el och COP ----------
+const top10 = v => { const p = 10 ** Math.floor(Math.log10(v || 1)); return [1, 2, 3, 4, 5, 6, 8, 10].map(x => x * p).find(x => x >= v) || v; };
+function stack(rows, label, pressed) {
+  const max = top10(Math.max(...rows.map(r => r.total), .1));
+  return `<div class="sub">${fmt(max, 2)} kWh</div><div class="bars">${rows.map(r => `<button data-k="${r.key}" aria-pressed="${r.key === pressed}" aria-label="${label(r)}: ${fix(r.total, 1)} kWh" title="${label(r)}: ${fix(r.total, 1)} kWh, COP ${fix(r.cop, 1)}">${PARTS.filter(p => r[p[0]] > 0).map(p => `<i class="${p[1]}" style="height:calc(${r[p[0]] / max * 100}% - 2px)"></i>`).join('')}</button>`).join('')}</div>`;
+}
+
+async function loadEnergy() {
+  E = await api('/api/energy?days=' + $('#days').value);
+  if (!E.days.length) { $('#energyBody').innerHTML = '<p class="muted">Ingen data än. Första staplarna kommer när appen har läst pumpen en stund.</p>'; return; }
+  if (!E.days.some(d => d.date === picked)) picked = E.days.at(-1).date;
+  const p = E.period, full = E.days.filter(d => d.date !== localDay()), rows = E.days.map(d => ({ ...d, key: d.date }));
+  const avg = full.length ? full.reduce((a, d) => a + d.total, 0) / full.length : null;
+  $('#energyBody').innerHTML = `
+    ${legend(PARTS)}<div id="dayBars">${stack(rows, r => dayName(r.date), picked)}</div>
+    <div class="axis"><span>${dayName(rows[0].date)}</span><span>${dayName(rows.at(-1).date)}</span></div>
+    <div id="dayBox"></div>
+    <h2>COP per dygn</h2><div class="chartbox" id="copChart"></div>
+    <h2>Hela perioden</h2><dl class="facts" id="period"></dl>
+    <details><summary>Tabell med alla dygn</summary><div class="scroll"><table><thead><tr><th>Dygn</th><th class="n">El kWh</th><th class="n">Elpatron kWh</th><th class="n">COP</th><th class="n">Värme</th><th class="n">Varmvatten</th><th class="n">Ute °C</th><th class="n">Drift h</th><th class="n">Starter</th></tr></thead>
+    <tbody>${[...rows].reverse().map(d => `<tr><td>${dayName(d.date)}</td><td class="n">${fix(d.total, 1)}</td><td class="n">${fix(d.add, 1)}</td><td class="n">${fix(d.cop, 1)}</td><td class="n">${fix(d.cop_heat, 1)}</td><td class="n">${fix(d.cop_hw, 1)}</td><td class="n">${fix(d.outdoor, 1)}</td><td class="n">${fix(d.comp_h, 1)}</td><td class="n">${d.starts}</td></tr>`).join('')}</tbody></table></div>
+    <p style="margin-top:12px"><a class="act" href="/api/energy.csv" download>Ladda ner som CSV</a></p></details>`;
+  facts('#period', [
+    ['El totalt', p.total, 'kWh', has(avg) ? `${fix(avg, 1)} kWh per helt dygn` : '', 0], ['varav elpatron', p.add, 'kWh', p.total ? `${fmt(p.add / p.total * 100, 0)} % av elen` : '', 0],
+    ['Kostnad', p.cost, 'kr', `vid ${fix(E.price, 2)} kr/kWh`, 0], ['COP värmepump', p.cop, '', `Värme ${fix(p.cop_heat, 1)}, varmvatten ${fix(p.cop_hw, 1)}`],
+    ['COP med elpatron', p.cop_system], ['Värme från kompressorn', p.heat_out + p.hw_out, 'kWh', '', 0],
+  ]);
+  $('#check').textContent = has(p.check) ? `Kontroll: energiloggen ger ${fmt(p.check * 100, 0)} % av summerad effekt för samma timmar. Nära 100 % betyder att källorna stämmer överens. Tydligt över 100 % tyder på att elpatronen räknas dubbelt.` : 'Kontrollen mellan energilogg och summerad effekt visas när det finns några hela timmar.';
+  const pts = k => rows.filter(d => has(d[k])).map(d => [new Date(d.date + 'T12:00') / 1000, d[k]]);
+  if (rows.filter(d => has(d.cop)).length > 1) lineChart($('#copChart'), { unit: '', d: 1, zero: true, days: true, series: [['Värme', 'var(--heat)', pts('cop_heat')], ['Varmvatten', 'var(--water)', pts('cop_hw')]] });
+  else $('#copChart').innerHTML = '<p class="muted">Kurvan ritas när det finns minst två dygn.</p>';
+  $('#dayBars').onclick = e => { const b = e.target.closest('button'); if (b) { picked = b.dataset.k; $('#dayBars').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); loadDay(); } };
+  loadDay();
+}
+
+async function loadDay() {
+  const want = picked, d = await api('/api/energy/' + want);
+  if (want !== picked || !$('#dayBox')) return;
+  const by = Object.fromEntries(d.hours.map(h => [new Date(h.hour * 1000).getHours(), h]));
+  const rows = Array.from({ length: 24 }, (_, h) => ({ total: 0, cop: null, ...by[h], key: h }));
+  const missing = d.date === localDay() ? 0 : 24 - d.hours.filter(h => h.logged_hours || h.covered_h > .9).length;
+  $('#dayBox').innerHTML = `<div class="panel" style="margin-top:20px"><h3>${dayName(d.date, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
+    <dl class="facts" id="dayFacts" style="margin:12px 0 20px"></dl>${stack(rows, r => `kl ${String(r.key).padStart(2, '0')}`, null)}
+    <div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+    ${missing > 0 ? `<p class="sub" style="margin:10px 0 0">Data saknas helt eller delvis för ${missing} timmar.</p>` : ''}</div>`;
+  facts('#dayFacts', [['El', d.total, 'kWh', `Elpatron ${fix(d.add, 1)} kWh`], ['Kostnad', d.cost, 'kr', '', 0], ['COP', d.cop, '', `Med elpatron ${fix(d.cop_system, 1)}`],
+    ['Ute, medel', d.outdoor, '°C'], ['Kompressor', d.comp_h, 'h', `${d.starts} starter, ${d.defrosts} avfrostningar`]]);
+  $('#dayBox').querySelectorAll('.bars button').forEach(b => b.onclick = () => toast(b.title));
+}
+$('#days').onchange = loadEnergy;
+
+// ---------- grafer ----------
+const CHARTS = [
+  ['Eleffekt', 'kW', 1, [['power_now', 'Totalt', 'var(--heat)'], ['add_heat_power', 'Elpatron', 'var(--add)']]],
+  ['Värmesystemet', '°C', 1, [['supply', 'Framledning', 'var(--heat)'], ['return', 'Retur', 'var(--water)'], ['calc_supply', 'Beräknad', 'var(--add)']]],
+  ['Utetemperatur', '°C', 1, [['outdoor', 'Ute', 'var(--water)']]],
+  ['Rum och frånluft', '°C', 1, [['room', 'Rum', 'var(--heat)'], ['exhaust_air', 'Frånluft', 'var(--water)']]],
+  ['Varmvatten', '°C', 1, [['hw_top', 'Topp', 'var(--heat)'], ['hw_charge', 'Laddning', 'var(--water)']]],
+  ['Kompressorfrekvens', 'Hz', 0, [['compressor_freq', 'Frekvens', 'var(--heat)']]],
+  ['Gradminuter', '', 0, [['degree_minutes', 'Gradminuter', 'var(--heat)']]],
+  ['Luftflöde', 'm³/h', 0, [['airflow', 'Luftflöde', 'var(--water)']]],
+];
+async function loadCharts() {
+  const h = $('#hours').value, keys = [...new Set(CHARTS.flatMap(c => c[3].map(s => s[0])))].join(',');
+  const data = await api(`/api/history?keys=${keys}&hours=${h}`), list = $('#chartList');
+  list.innerHTML = '';
+  for (const [title, unit, d, ser] of CHARTS) {
+    const series = ser.filter(s => data[s[0]]?.length > 1).map(s => [s[1], s[2], data[s[0]]]);
+    if (!series.length) continue;
+    const box = document.createElement('div'); box.className = 'chartbox';
+    box.innerHTML = `<h3>${title}</h3><div></div>`; list.append(box);
+    lineChart(box.lastChild, { unit, d, days: h > 48, series });
+  }
+  if (!list.children.length) list.innerHTML = '<p class="muted">Ingen historik än. Grafer visas när appen har läst pumpen en stund.</p>';
+}
+$('#hours').onchange = loadCharts;
+
+function lineChart(el, { unit, d, days, zero, series }) {
+  const all = series.flatMap(s => s[2]), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs, x0 + 1);
+  let y0 = zero ? 0 : Math.min(...ys), y1 = Math.max(...ys);
+  if (y1 - y0 < 1) { y0 -= zero ? 0 : .5; y1 += .5; }
+  const step = [.1, .2, .5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(s => (y1 - y0) / s <= 4) || 10000;
+  y0 = Math.floor(y0 / step) * step; y1 = Math.ceil(y1 / step) * step;
+  const when = t => new Date(t * 1000).toLocaleString('sv-SE', days ? (zero ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : { hour: '2-digit', minute: '2-digit' });
+  const read = (at, t) => `${at} ${series.map(s => { const p = s[2].reduce((a, b) => Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a); return `${s[0]} ${fix(p[1], d)}${unit && ' ' + unit}`; }).join(', ')}`;
+  el.innerHTML = `${series.length > 1 ? `<div class="legend">${series.map(s => `<span><i style="background:${s[1]}"></i>${s[0]}</span>`).join('')}</div>` : ''}<div class="read"></div><svg class="chart" role="img" aria-label="${series.map(s => s[0]).join(', ')}"></svg>`;
+  const svg = el.querySelector('svg'), out = el.querySelector('.read'), last = () => { out.textContent = read('Senast:', x1); };
+  last();
+  const draw = () => {
+    const W = svg.clientWidth, H = 200, L = 44, R = 10, T = 8, B = 24; if (!W) return;
+    const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (1 - (y - y0) / (y1 - y0)) * (H - T - B);
+    let g = '';
+    for (let v = y0; v <= y1 + step / 2; v += step) g += `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${fmt(v, step < 1 ? 1 : 0)}</text>`;
+    const n = W < 500 ? 2 : 4;
+    for (let i = 0; i <= n; i++) { const t = x0 + (x1 - x0) * i / n; g += `<text x="${X(t)}" y="${H - 4}" text-anchor="${i ? i === n ? 'end' : 'middle' : 'start'}">${days ? new Date(t * 1000).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' }) : when(t)}</text>`; }
+    // Bryt linjen vid längre avbrott i stället för att rita ett streck över dem
+    const gap = Math.max(5 * (x1 - x0) / Math.max(...series.map(s => s[2].length)), zero ? 90000 : 0);
+    for (const s of series) g += `<path fill="none" stroke="${s[1]}" stroke-width="2" stroke-linejoin="round" d="${s[2].map((p, i, a) => `${i && p[0] - a[i - 1][0] <= gap ? 'L' : 'M'}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join('')}"/>`;
+    svg.innerHTML = g + `<line class="cross" y1="${T}" y2="${H - B}" stroke="var(--muted)" visibility="hidden"/>`;
+    const cross = svg.lastChild;
+    svg.onpointermove = svg.onpointerdown = e => {
+      const x = Math.max(L, Math.min(W - R, e.clientX - svg.getBoundingClientRect().left)), t = x0 + (x - L) / (W - L - R) * (x1 - x0);
+      cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible'); out.textContent = read(when(t) + ':', t);
+    };
+    svg.onpointerleave = () => { cross.setAttribute('visibility', 'hidden'); last(); };
+  };
+  const ro = new ResizeObserver(draw); ro.observe(svg);
+}
+
+// ---------- styrning ----------
+const UNIT = { days: ' dagar' };
 function buildSettings() {
-  $('#settingList').dataset.built = 1;
-  $('#settingList').innerHTML = S.settings.map(s => {
-    const cur = val(s.key);
-    const input = s.options
-      ? `<select id="set_${s.number}">${Object.entries(s.options).map(([k, l]) => `<option value="${k}" ${String(cur) === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`
-      : `<input id="set_${s.number}" type="number" step="${s.step || 1}" ${s.min !== null ? `min="${s.min}"` : ''} ${s.max !== null ? `max="${s.max}"` : ''} value="${cur ?? ''}" style="width:90px">`;
-    return `<div class="setting"><div><div>${s.label}</div><div class="sub">Nu: ${fmt(cur)} ${s.unit || ''}${s.min !== null ? ` · ${s.min}–${s.max}` : ''}</div></div>
-      <div class="row">${input}<button class="act" onclick="writeReg(${s.number}, document.getElementById('set_${s.number}').value, '${s.label}')">Spara</button></div></div>`;
+  $('#settingList').innerHTML = S.settings.filter(s => has(val(s.key))).map(s => {
+    const cur = val(s.key), id = 'set_' + s.number;
+    const input = s.options ? `<select id="${id}">${Object.entries(s.options).map(([k, l]) => `<option value="${k}" ${String(cur) === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`
+      : `<input id="${id}" type="number" step="${s.step || 1}" ${has(s.min) ? `min="${s.min}" max="${s.max}"` : ''} value="${cur}" style="width:100px">`;
+    return `<div class="setting"><div><label for="${id}">${s.label}</label><div class="sub">Nu: ${s.options ? s.options[cur] ?? cur : fmt(cur) + (UNIT[s.unit] ?? (s.unit && ' ' + esc(s.unit)))}${!s.options && has(s.min) ? `, tillåtet ${fmt(s.min)} till ${fmt(s.max)}` : ''}</div></div>
+      <div class="row">${input}<button class="act" data-n="${s.number}" data-l="${esc(s.label)}">Spara</button></div></div>`;
   }).join('');
 }
+$('#settingList').onclick = e => { const b = e.target.closest('button'); if (b) { const i = $('#set_' + b.dataset.n); writeReg(b.dataset.n, i.value, b.dataset.l, i.selectedOptions?.[0]?.text); } };
+$('#boost').onclick = () => writeReg(40698, 1, 'Mer varmvatten', 'på');
+$('#resetAlarm').onclick = () => writeReg(40023, 1, 'Återställ larm', 'ja');
 
-// Egen dialog i stället för prompt/confirm, så att det fungerar överallt
 function ask(text, input = null, type = 'text') {
   return new Promise(res => {
     const d = $('#dlg'), i = $('#dlgInput');
-    $('#dlgText').textContent = text;
-    i.classList.toggle('hidden', input === null); i.type = type; i.value = input ?? '';
+    $('#dlgText').textContent = text; i.classList.toggle('hidden', input === null); i.type = type; i.value = input ?? '';
     d.onclose = () => res(d.returnValue === 'ok' ? (input === null ? true : i.value) : null);
     d.returnValue = ''; d.showModal(); if (input !== null) i.focus();
   });
 }
-
-async function writeReg(number, value, label) {
-  const pw = $('#pw')?.value || await ask('Lösenord för ändringar', '', 'password');
-  if (!pw) return;
-  if (!await ask(`Ändra "${label}" till ${value}?`)) return;
-  const r = await fetch(`/api/registers/${number}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: Number(value), password: pw }) });
-  const j = await r.json();
-  if (r.ok) { toast(`${label}: ${j.value}`); $('#settingList').dataset.built = ''; refresh(); }
-  else toast('Fel: ' + (j.detail || r.status));
-}
-
-// ---------- grafer ----------
-const CHARTS = [
-  { title: 'Värmesystemet', unit: '°C', series: [['supply', 'Framledning', 'var(--heat)'], ['calc_supply', 'Beräknad', 'var(--muted)'], ['return', 'Retur', 'var(--cold)']] },
-  { title: 'Ute och inne', unit: '°C', series: [['outdoor', 'Ute', 'var(--cold)'], ['room', 'Rum', 'var(--ok)'], ['exhaust_air', 'Frånluft', 'var(--warn)']] },
-  { title: 'Varmvatten', unit: '°C', series: [['hw_top', 'Topp (BT7)', 'var(--heat)'], ['hw_charge', 'Laddning (BT6)', 'var(--warn)']] },
-  { title: 'Kompressor', unit: 'Hz', series: [['compressor_freq', 'Frekvens', 'var(--accent)']] },
-  { title: 'Kompressor igång (1) eller av (0)', unit: '', series: [['compressor_on', 'Igång', 'var(--ok)']] },
-  { title: 'Gradminuter', unit: 'GM', series: [['degree_minutes', 'Gradminuter', 'var(--accent)']] },
-  { title: 'Ström per fas', unit: 'A', series: [['current_l1', 'L1', 'var(--accent)'], ['current_l2', 'L2', 'var(--warn)'], ['current_l3', 'L3', 'var(--ok)']] },
-  { title: 'Eleffekt', unit: 'W', series: [['compressor_power', 'Kompressor', 'var(--accent)']] },
-];
-
-async function loadCharts() {
-  const hours = $('#hours').value;
-  const keys = [...new Set(CHARTS.flatMap(c => c.series.map(s => s[0])))].join(',');
-  const data = await (await fetch(`/api/history?keys=${keys}&hours=${hours}`)).json();
-  $('#chartList').innerHTML = CHARTS.map((c, i) => {
-    const has = c.series.filter(s => data[s[0]]?.length);
-    if (!has.length) return '';
-    return `<div class="card"><div class="label">${c.title}${c.unit ? ` (${c.unit})` : ''}</div>${svgChart(has.map(s => ({ pts: data[s[0]], color: s[2] })), hours)}
-      <div class="legend">${has.map(s => `<span><i style="background:${s[2]}"></i>${s[1]}</span>`).join('')}</div></div>`;
-  }).join('') || '<div class="card muted">Ingen historik än. Grafer visas när appen har läst pumpen en stund.</div>';
-}
-$('#hours').onchange = loadCharts;
-
-function svgChart(series, hours) {
-  const W = 700, H = 190, L = 38, R = 8, T = 8, B = 22;
-  const all = series.flatMap(s => s.pts);
-  let x0 = Math.min(...all.map(p => p[0])), x1 = Math.max(...all.map(p => p[0]));
-  let y0 = Math.min(...all.map(p => p[1])), y1 = Math.max(...all.map(p => p[1]));
-  if (y0 === y1) { y0 -= 1; y1 += 1; }
-  const pad = (y1 - y0) * .08; y0 -= pad; y1 += pad;
-  if (x0 === x1) x1 = x0 + 1;
-  const X = x => L + (x - x0) / (x1 - x0) * (W - L - R), Y = y => T + (1 - (y - y0) / (y1 - y0)) * (H - T - B);
-  const ticks = 4; let g = '';
-  for (let i = 0; i <= ticks; i++) {
-    const v = y0 + (y1 - y0) * i / ticks, y = Y(v);
-    g += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${fmt(v, y1 - y0 < 5 ? 1 : 0)}</text>`;
-  }
-  for (let i = 0; i <= 4; i++) {
-    const t = x0 + (x1 - x0) * i / 4, d = new Date(t * 1000);
-    const lab = hours > 48 ? d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' }) : d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
-    g += `<text x="${X(t)}" y="${H - 5}" text-anchor="${i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}" font-size="11" fill="var(--muted)">${lab}</text>`;
-  }
-  const lines = series.map(s => `<polyline fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" points="${s.pts.map(p => X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join(' ')}"/>`).join('');
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${g}${lines}</svg>`;
+async function writeReg(number, value, label, shown) {
+  const pw = $('#pw').value || await ask('Lösenord för ändringar', '', 'password');
+  if (!pw || !await ask(`Ändra "${label}" till ${shown ?? value}?`)) return;
+  try {
+    const r = await fetch(`/api/registers/${number}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: Number(value), password: pw }) });
+    const j = await r.json();
+    toast(r.ok ? `${label}: ändrat` : j.detail || 'Fel ' + r.status);
+    if (r.ok) { await refresh(); buildSettings(); }
+  } catch { toast('Appen nås inte'); }
 }
 
 // ---------- händelser ----------
 async function loadEvents() {
-  const ev = await (await fetch('/api/events?limit=200')).json();
-  const color = { critical: 'var(--bad)', warning: 'var(--warn)', ok: 'var(--ok)', change: 'var(--accent)', info: 'var(--muted)' };
-  $('#eventRows').innerHTML = ev.map(e => `<tr><td class="muted" style="white-space:nowrap">${new Date(e.ts * 1000).toLocaleString('sv-SE')}</td><td><span style="color:${color[e.level] || 'inherit'}">●</span> ${e.message}</td></tr>`).join('') || '<tr><td colspan="2" class="muted">Inga händelser än.</td></tr>';
+  const ev = await api('/api/events?limit=200'), name = { critical: 'Larm', warning: 'Varning', ok: '', change: 'Ändring', info: 'Info' };
+  $('#eventRows').innerHTML = ev.map(e => `<tr><td class="sub" style="white-space:nowrap">${new Date(e.ts * 1000).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td><b>${name[e.level] || ''}</b> ${esc(e.message)}</td></tr>`).join('') || '<tr><td colspan="2" class="muted">Inga händelser än.</td></tr>';
 }
 
 // ---------- alla register ----------
-let searchTimer;
-$('#q').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(searchRegs, 250); };
+let searchT;
+$('#q').oninput = () => { clearTimeout(searchT); searchT = setTimeout(searchRegs, 250); };
 $('#onlyW').onchange = searchRegs;
+let regs = [];
 async function searchRegs() {
-  const regs = await (await fetch(`/api/registers?q=${encodeURIComponent($('#q').value)}&writable=${$('#onlyW').checked}`)).json();
-  $('#regRows').innerHTML = regs.slice(0, 150).map(r => `<tr><td class="muted">${r.number}</td><td>${r.title}${r.writable ? ' <span class="muted">(skrivbar)</span>' : ''}</td>
-    <td class="num" id="rv_${r.number}">–</td><td style="white-space:nowrap"><button class="act ghost" onclick="readReg(${r.number})">Läs</button>${r.writable && S?.write_enabled ? ` <button class="act ghost" onclick="editReg(${r.number}, '${r.title.replace(/'/g, '')}', ${r.min}, ${r.max})">Ändra</button>` : ''}</td></tr>`).join('')
-    + (regs.length > 150 ? `<tr><td colspan="4" class="muted">${regs.length - 150} till, sök mer exakt.</td></tr>` : '');
+  regs = await api(`/api/registers?q=${encodeURIComponent($('#q').value)}&writable=${$('#onlyW').checked}`);
+  $('#regRows').innerHTML = regs.slice(0, 100).map(r => `<tr><td class="sub">${r.number}</td><td>${esc(r.title)}${r.writable ? ' <span class="sub">skrivbar</span>' : ''}</td><td class="n" id="rv_${r.number}">–</td>
+    <td class="n"><button class="act ghost" data-read="${r.number}">Läs</button>${r.writable && S?.write_enabled ? ` <button class="act ghost" data-edit="${r.number}">Ändra</button>` : ''}</td></tr>`).join('')
+    + (regs.length > 100 ? `<tr><td colspan="4" class="muted">${regs.length - 100} till, sök mer exakt.</td></tr>` : '');
 }
 async function readReg(n) {
   const cell = $('#rv_' + n); cell.textContent = '…';
-  const r = await fetch('/api/registers/' + n); const j = await r.json();
-  cell.textContent = r.ok ? (j.value === null ? 'saknas' : `${fmt(j.value, 2)} ${j.unit || ''}${j.text ? ' (' + j.text + ')' : ''}`) : 'fel';
+  try { const j = await api('/api/registers/' + n); cell.textContent = has(j.value) ? `${fmt(j.value, 2)} ${j.unit || ''}${j.text ? ' (' + j.text + ')' : ''}` : 'saknas'; }
+  catch { cell.textContent = 'fel'; }
 }
-async function editReg(n, title, min, max) {
-  const v = await ask(`Nytt värde för ${title}${min !== null ? ` (${min}–${max})` : ''}`, '');
-  if (v !== null && v !== '') writeReg(n, v, title).then(() => readReg(n));
-}
+$('#regRows').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.read) return readReg(b.dataset.read);
+  const r = regs.find(x => x.number === +b.dataset.edit), v = await ask(`Nytt värde för ${r.title}${has(r.min) ? ` (${r.min} till ${r.max})` : ''}`, '');
+  if (v) { await writeReg(r.number, v.replace(',', '.'), r.title); readReg(r.number); }
+};
 
+// ---------- flikar och uppdatering ----------
+const LOAD = { energy: loadEnergy, charts: loadCharts, events: loadEvents, all: searchRegs, settings: () => S && buildSettings() };
+const guard = p => Promise.resolve(p).catch(() => toast('Appen nås inte'));
+$('#tabs').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('main > section').forEach(s => s.classList.toggle('hidden', s.id !== b.dataset.tab));
+  guard(LOAD[b.dataset.tab]?.());
+};
 async function refresh() {
-  try { S = await (await fetch('/api/status')).json(); render(); }
-  catch (e) { $('#updated').textContent = 'Appen nås inte'; }
+  try {
+    const [s, e] = await Promise.all([api('/api/status'), api('/api/energy?days=' + $('#days').value)]);
+    S = s; E = e; renderToday();
+    $('#writeOff').classList.toggle('hidden', S.write_enabled); $('#writeOn').classList.toggle('hidden', !S.write_enabled);
+  } catch { $('#updated').textContent = 'Appen nås inte'; $('#dot').className = 'dot bad'; }
 }
 refresh();
-setInterval(refresh, 10000);
+setInterval(refresh, 15000);
+}
 </script>
 </body>
 </html>

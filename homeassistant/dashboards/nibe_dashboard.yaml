@@ -97,23 +97,7 @@ views:
       - type: grid
         cards:
           - type: heading
-            heading: El och faser
-          - type: tile
-            entity: sensor.nibe_fas_saknas
-            name: Fas saknas
-            grid_options: {columns: 12}
-          - type: tile
-            entity: sensor.current_be1_30051
-            name: L1
-            grid_options: {columns: 4}
-          - type: tile
-            entity: sensor.current_be2_30049
-            name: L2
-            grid_options: {columns: 4}
-          - type: tile
-            entity: sensor.current_be3_30047
-            name: L3
-            grid_options: {columns: 4}
+            heading: El
           - type: tile
             entity: sensor.power_internal_additional_heat_31028
             name: Eltillsats nu
@@ -172,16 +156,6 @@ views:
                 name: Topp
               - entity: sensor.hot_water_charging_bt6_30010
                 name: Laddning
-          - type: history-graph
-            title: Ström per fas
-            hours_to_show: 24
-            entities:
-              - entity: sensor.current_be1_30051
-                name: L1
-              - entity: sensor.current_be2_30049
-                name: L2
-              - entity: sensor.current_be3_30047
-                name: L3
           - type: statistics-graph
             title: Kompressorns drifttid per dag
             chart_type: bar

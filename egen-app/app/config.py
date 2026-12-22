@@ -20,13 +20,13 @@ class Config:
     comm_fail_count: int = 3
     dm_should_run: float = -400
     compressor_idle_minutes: int = 30
-    phase_min_amp: float = 0.2
-    phase_other_amp: float = 2.0
+    start_fail_minutes: int = 20
     supply_min_c: float = 18.0
     return_min_c: float = 15.0
     hot_water_min_c: float = 35.0
     notify_add_heat: bool = True
     repeat_minutes: int = 120
+    price_per_kwh: float = 0.0
     db_path: str = "data/nibe.db"
 
 
@@ -46,6 +46,7 @@ def load_config(path: str | None = None) -> Config:
         ntfy_server=n.get("ntfy_server", "https://ntfy.sh").rstrip("/"),
         ntfy_topic=n.get("ntfy_topic", ""),
         heartbeat_url=n.get("heartbeat_url", ""),
+        price_per_kwh=float(c.get("energy", {}).get("price_per_kwh", 0)),
         db_path=os.environ.get("NIBE_DB", c.get("db_path", "data/nibe.db")),
         **{k: a[k] for k in a if k in Config.__dataclass_fields__},
     )

@@ -1,7 +1,7 @@
 """En låtsas-S735 för att prova appen utan riktig pump.
 
     python simulator.py            # startar på port 5020
-    python simulator.py --fault phase   # simulerar löst säkring på L2
+    python simulator.py --fault start   # kompressorn får inte ström, till exempel löst säkring
 """
 from __future__ import annotations
 
@@ -21,11 +21,14 @@ BASE = {
     30020: 21.5, 30021: 4.0, 30014: 78.0, 30017: 3.0, 30015: 30.0, 30013: 40.0,
     40012: -120.0, 31029: 30, 31101: 1, 31047: 62.0, 31049: 1350, 30594: 1, 31133: 0,
     32175: 0, 31028: 0.0, 31030: 0, 31103: 45, 31065: 40, 31975: 65, 31019: 0, 31079: 0,
-    30051: 9.5, 30049: 7.2, 30047: 8.1, 31976: 0, 31977: 0, 32196: 0, 30143: 0,
+    31976: 0, 31977: 0, 32196: 0, 30143: 0, 30144: 0, 30141: 62,
+    30041: 11.5, 30426: 170.0, 31973: -6.0, 32128: -9.0, 32127: 42.0, 31048: 38.0, 30038: -11.0,
+    32284: 3.4, 32286: 0.8, 32292: 1.0, 32294: 0.32, 32300: 0.2, 32302: 0.0,
+    31586: 412.0, 31584: 96.0, 31578: 431.0, 31576: 98.0,
     31531: 0, 31820: 0, 31819: 0,
     32306: 1.6, 32181: 112.0, 31088: 92, 31092: 14, 31026: 3.0, 31535: 41,
     40027: 7, 40031: 0, 40035: 20.0, 40039: 60.0, 40057: 0, 40105: 0, 40110: 65,
-    40238: 0, 40103: 6.5, 40104: 20,
+    40238: 0, 40103: 9.0, 40698: 0, 40066: 1, 40067: 14, 40844: 0, 40704: 700, 40120: 3,
 }
 
 
@@ -45,8 +48,9 @@ class Sim:
         for num, reg in REGS.items():  # saknade givare = 0x8000
             if num not in BASE and reg.size.startswith("s"):
                 self.put(num, None)
-        for num in [40027, 40031, 40035, 40039, 40057, 40105, 40110, 40238, 40103, 40104]:
-            self.put(num, BASE[num])
+        for num in BASE:
+            if num // 10000 == 4 and num != 40012:
+                self.put(num, BASE[num])
 
     def put(self, num, value):
         reg = REGS[num]
@@ -65,8 +69,9 @@ class Sim:
             if isinstance(v, float) and v != 0 and num < 31000:
                 v = v + math.sin(t / 300 + num) * 0.5 + random.uniform(-0.1, 0.1)
             self.put(num, v)
-        if self.fault == "phase":
-            self.put(30049, 0.0)
+        if self.fault == "start":
+            for n, v in [(31101, 0), (31047, 0.0), (31049, 0), (32306, 0.1)]:
+                self.put(n, v)
         if self.fault == "compressor":
             for n, v in [(31101, 0), (31047, 0.0), (31049, 0), (40012, -900.0), (31028, 6.5)]:
                 self.put(n, v)
@@ -80,7 +85,7 @@ class Sim:
 async def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=5020)
-    ap.add_argument("--fault", choices=["none", "phase", "compressor", "alarm", "cycle"], default="none")
+    ap.add_argument("--fault", choices=["none", "start", "compressor", "alarm", "cycle", "readonly"], default="none")
     a = ap.parse_args()
     sim = Sim(a.fault)
 
@@ -109,6 +114,8 @@ async def handle(sim: Sim, reader, writer):
                 block = sim.hold if fc == 3 else sim.inp
                 data = block[addr:addr + cnt]
                 resp = struct.pack(">BB", fc, cnt * 2) + struct.pack(f">{cnt}H", *data)
+            elif fc in (6, 16) and sim.fault == "readonly":
+                resp = struct.pack(">BB", fc | 0x80, 1)
             elif fc == 6:
                 addr, v = struct.unpack(">HH", pdu[1:5])
                 sim.hold[addr] = v

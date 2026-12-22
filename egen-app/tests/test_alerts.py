@@ -67,6 +67,20 @@ def test_idle_compressor_without_demand_is_normal(engine, clock):
     assert engine.active == {}
 
 
+def test_compressor_that_never_starts(engine, clock):
+    wants = {"compressor_status": 0, "compressor_freq": 0, "compressor_requested": 60, "priority": 30}
+    evaluate(engine, **wants)
+    clock.now += 20 * 60
+    evaluate(engine, **wants, time_to_start=5)  # pumpens egen väntetid är inget fel
+    assert "start_failed" not in engine.active
+    evaluate(engine, **wants)
+    clock.now += 20 * 60
+    evaluate(engine, **wants)
+    assert "start_failed" in engine.active
+    evaluate(engine, compressor_status=1, compressor_requested=60)
+    assert "start_failed" not in engine.active
+
+
 def test_low_supply_only_alerts_when_cold_outside(engine):
     evaluate(engine, supply=16.0, outdoor=15.0)
     assert "supply_low" not in engine.active

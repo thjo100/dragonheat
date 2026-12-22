@@ -110,17 +110,6 @@ template:
           {% else %}Okänd, kontrollera pumpen
           {% endif %}
 
-      - name: Nibe fas saknas
-        unique_id: nibe_phase_missing
-        icon: mdi:flash-alert
-        availability: >
-          {{ has_value('sensor.current_be1_30051') and has_value('sensor.current_be2_30049') and has_value('sensor.current_be3_30047') }}
-        state: >
-          {% set c = [states('sensor.current_be1_30051')|float(0), states('sensor.current_be2_30049')|float(0), states('sensor.current_be3_30047')|float(0)] %}
-          {% set ns = namespace(low=[]) %}
-          {% for v in c %}{% if v < 0.2 %}{% set ns.low = ns.low + ['L' ~ loop.index] %}{% endif %}{% endfor %}
-          {{ ns.low | join(', ') if ns.low and c | max > 2 else 'Nej' }}
-
       - name: Nibe temperaturlyft
         unique_id: nibe_delta_t
         unit_of_measurement: "°C"
@@ -204,21 +193,6 @@ automation:
         data:
           title: Värmepumpen svarar igen
           message: Kontakten är tillbaka.
-
-  - id: nibe_phase_loss
-    alias: Nibe – fas saknas
-    triggers:
-      - trigger: template
-        value_template: "{{ states('sensor.nibe_fas_saknas') not in ['Nej', 'unavailable', 'unknown'] }}"
-        for: "00:02:00"
-    actions:
-      - action: script.nibe_notify
-        data:
-          title: "Ingen ström på fas {{ states('sensor.nibe_fas_saknas') }}"
-          message: >
-            Troligen en löst säkring. L1/L2/L3: {{ states('sensor.current_be1_30051') }} /
-            {{ states('sensor.current_be2_30049') }} / {{ states('sensor.current_be3_30047') }} A.
-          critical: true
 
   - id: nibe_compressor_idle
     alias: Nibe – kompressorn står still trots värmebehov

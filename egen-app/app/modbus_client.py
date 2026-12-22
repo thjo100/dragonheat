@@ -108,5 +108,6 @@ class NibeModbus:
         async with self._lock:
             rr = await self._client.write_registers(reg.address, words, device_id=self.unit_id)
         if rr.isError():
-            raise PumpError(f"Skrivning misslyckades: {rr}")
+            raise PumpError("Pumpen sa nej till ändringen. Stäng av \"Endast läsning av Modbus\" i pumpens "
+                            f"meny 7.5.9 om den är på. (Svar: {rr})")
         return raw

@@ -7,14 +7,16 @@ import logging
 import os
 import time
 from contextlib import asynccontextmanager
+from datetime import date
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .alerts import AlertEngine, Notifier
 from .config import load_config
+from .energy import EnergyMeter
 from .modbus_client import NibeModbus, PumpError
 from .registers import DASHBOARD, PRIORITY_SV, SETTINGS, load_registers
 from .store import Store
@@ -25,6 +27,7 @@ log = logging.getLogger("nibe")
 cfg = load_config()
 REGS = load_registers()
 store = Store(cfg.db_path)
+energy = EnergyMeter(store.db, cfg.price_per_kwh)
 pump = NibeModbus(cfg.host, cfg.port, cfg.unit_id, cfg.word_order)
 notifier = Notifier(cfg)
 engine = AlertEngine(cfg, store, notifier)
@@ -97,6 +100,21 @@ def stop_reason(v: dict) -> str:
     return "Okänd, kontrollera pumpen"
 
 
+def live_heat(v: dict, comp_on: bool) -> dict | None:
+    """Uppskattad värmeeffekt och COP just nu: flöde x temperaturlyft över kondensorn.
+
+    Kräver att pumpen redovisar flödet (BF1). Elpatronen antas sitta efter BT12 och räknas då inte med.
+    """
+    def g(k):
+        return (v.get(k) or {}).get("value")
+    flow, out, back, power = g("flow"), g("condenser"), g("return"), g("compressor_power")
+    if not comp_on or not flow or flow <= 0 or None in (out, back, power) or power < 100 or out <= back:
+        return None
+    heat_kw = flow / 60 * 4.19 * (out - back)
+    cop = heat_kw * 1000 / power
+    return {"heat_kw": round(heat_kw, 2), "cop": round(cop, 1)} if cop < 10 else None
+
+
 comp = CompressorTracker()
 state: dict = {"values": {}, "updated": None, "online": False, "error": None, "missing": []}
 # Register som pumpen svarat fel på (t.ex. tillbehör som inte finns) hoppas över en stund
@@ -133,6 +151,8 @@ async def poll_once() -> None:
     on = values.get("compressor_status", {}).get("value") == 1 or (values.get("compressor_freq", {}).get("value") or 0) > 0
     reason = stop_reason(values)
     comp.update(on, reason)
+    energy.update(values, on)
+    state["live"] = live_heat(values, on)
     state["reason"] = reason
     samples = {k: v["value"] for k, v in values.items()}
     samples["compressor_on"] = 1 if on else 0
@@ -198,6 +218,28 @@ async def status():
 @app.get("/api/history")
 async def history(keys: str, hours: float = 24):
     return {k: store.history(k, hours) for k in keys.split(",") if k in DASHBOARD or k == "compressor_on"}
+
+
+@app.get("/api/energy")
+async def energy_days(days: int = 30):
+    return energy.days(max(1, min(days, 400)))
+
+
+@app.get("/api/energy/{day}")
+async def energy_day(day: date):
+    return energy.day(day)
+
+
+@app.get("/api/energy.csv")
+async def energy_csv(days: int = 400):
+    cols = ["date", "total", "heat_in", "hw_in", "add", "unsplit", "heat_out", "hw_out", "cop", "cop_heat",
+            "cop_hw", "cop_system", "outdoor", "comp_h", "starts", "defrosts", "logged_hours"]
+    rows = energy.days(max(1, min(days, 3660)))["days"]
+    # Semikolon och decimalkomma, så att filen öppnas rätt i svensk Excel
+    lines = [";".join(cols)] + [
+        ";".join("" if r[c] is None else str(r[c]).replace(".", ",") for c in cols) for r in rows]
+    return PlainTextResponse("\ufeff" + "\n".join(lines) + "\n", media_type="text/csv; charset=utf-8",
+                             headers={"Content-Disposition": "attachment; filename=varmepumpen-energi.csv"})
 
 
 @app.get("/api/events")

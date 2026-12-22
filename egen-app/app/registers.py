@@ -106,10 +106,10 @@ DASHBOARD: dict[str, int] = {
     "priority": 31029,
     "compressor_status": 31101,
     "compressor_freq": 31047,
+    "compressor_requested": 30141,
     "compressor_power": 31049,
     "compressor_accessible": 30594,
     "blocked": 31133,
-    "blocked_compressors": 32175,
     "add_heat_power": 31028,
     "add_heat_mode": 31030,
     "gp1_speed": 31103,
@@ -120,17 +120,31 @@ DASHBOARD: dict[str, int] = {
     "defrosting": 31820,         # avfrostning (EB100-EP14)
     "time_to_start": 31531,      # minuter kvar till kompressorn får starta igen
     "prot_status": 31819,        # skyddsstatus kompressormodul
-    # Ström per fas (kräver strömkännare BE1-BE3)
-    "current_l1": 30051,
-    "current_l2": 30049,
-    "current_l3": 30047,
+    "flow": 30041,               # BF1 flöde i värmesystemet
+    "airflow": 30426,            # BP16 luftflöde
+    "evaporator": 31973,         # BT16 förångare
+    "low_press_dew": 32128,      # BP8 omräknat till temperatur
+    "high_press_dew": 32127,     # BP9 omräknat till temperatur
+    "inverter_temp": 31048,
+    "outdoor_avg": 30038,
     # Larm
     "alarm_number": 31976,
     "alarm_number_other": 31977,
     "class1_alarm": 32196,
     "inverter_alarm": 30143,
+    "inverter_fault": 30144,
     # Energi och räknare
     "power_now": 32306,
+    "log_heat_out": 32284,       # energiloggen, senaste timmen: avgiven värme
+    "log_hw_out": 32286,
+    "log_heat_in": 32292,        # förbrukad el
+    "log_hw_in": 32294,
+    "log_heat_add": 32300,       # el till eltillsatsen
+    "log_hw_add": 32302,
+    "heat_total_comp": 31586,    # värmemätare sedan start, bara kompressorn
+    "hw_total_comp": 31584,
+    "heat_total_all": 31578,     # samma, inklusive eltillsats
+    "hw_total_all": 31576,
     "energy_total": 32181,
     "runtime_compressor": 31088,
     "runtime_compressor_hw": 31092,
@@ -146,7 +160,12 @@ DASHBOARD: dict[str, int] = {
     "fan_normal": 40110,
     "oper_mode": 40238,
     "max_add_heat": 40103,
-    "fuse": 40104,
+    "hw_boost": 40698,
+    "periodic_hw": 40066,
+    "periodic_hw_days": 40067,
+    "spa_active": 40844,
+    "start_add_dm": 40704,
+    "filter_months": 40120,
 }
 
 # Inställningar som får ett eget reglage i appen. Allt annat skrivbart finns under "Alla register".
@@ -160,6 +179,9 @@ SETTINGS: list[dict] = [
     {"key": "fan_normal", "label": "Fläkt normal (%)", "step": 1},
     {"key": "oper_mode", "label": "Driftläge", "options": {"0": "Auto", "1": "Manuellt", "2": "Endast tillsats"}},
     {"key": "max_add_heat", "label": "Max eltillsats (kW)", "step": 0.5},
+    {"key": "periodic_hw", "label": "Periodisk varmvattenhöjning (mot legionella)", "options": {"0": "Av", "1": "På"}},
+    {"key": "periodic_hw_days", "label": "Dagar mellan höjningarna", "step": 1},
+    {"key": "spa_active", "label": "Smart prisanpassning (elpris)", "options": {"0": "Av", "1": "På"}},
 ]
 
 PRIORITY_SV = {"10": "Av", "20": "Varmvatten", "30": "Värme", "40": "Pool", "60": "Kyla"}

@@ -1,7 +1,6 @@
-# Värmepumpen – egen app för Nibe S735 via Modbus TCP (prototyp 2)
+# Värmepumpen: den fullständiga guiden
 
-Vill du hellre köra Home Assistant (det vanligaste för Nibe), se mappen [`homeassistant`](../homeassistant).
-Den här appen är alternativet med egen kod. Kör inte båda mot pumpen samtidigt innan du testat att pumpen klarar det.
+Skärmbilder och en kort översikt finns på [första sidan](../README.md).
 
 En liten app som läser av din Nibe S735 över det lokala nätverket, visar allt på en webbsida
 som fungerar som app i mobilen, sparar historik och skickar push-larm till mobilen när något är fel.
@@ -12,8 +11,10 @@ som fungerar som app i mobilen, sparar historik och skickar push-larm till mobil
 - Hur länge kompressorn varit igång eller avstängd, förra stoppets längd, starter och drifttid idag,
   och en gissning på varför den står still: larm, avfrostning, blockerad, väntar på omstart eller inget behov.
 - Temperaturer: ute, fram- och returledning, varmvatten, frånluft, avluft med mera.
-- Ström per fas (L1, L2, L3) om strömkännarna BE1–BE3 är installerade.
-- Energi, drifttider, kompressorstarter och eltillsats.
+- El per dygn, uppdelat på värme, varmvatten och elpatron, och kostnad om du fyller i ditt elpris.
+- COP per timme, dygn och period, för värme och varmvatten var för sig. Se *El och COP* nedan.
+- Drifttider, kompressorstarter, avfrostningar, luftflöde, köldmedietemperaturer.
+- Export av alla dygn till CSV (öppnas i Excel).
 - Grafer för 6 timmar upp till en månad.
 - Ändra värmekurva, förskjutning, min/max framledning, varmvattenbehov, ventilation, driftläge
   och max eltillsats. Återställ larm.
@@ -23,20 +24,27 @@ som fungerar som app i mobilen, sparar historik och skickar push-larm till mobil
 
 ## Larm, och hur en löst säkring upptäcks
 
-S735 är trefasansluten. Beroende på vilken fas som försvinner märks det på olika sätt, så appen
-har flera larm som täcker varandra:
+Appen mäter inte strömmen på faserna, eftersom det kräver Nibes strömkännare. Den ser i stället följderna
+av en löst säkring. Flera larm täcker varandra:
 
 | Larm | Vad det fångar |
 |---|---|
 | **Värmepumpen svarar inte** | Pumpen har slutat svara 3 gånger i rad (cirka 1,5 min). Händer om fasen som matar styrningen försvinner, eller vid strömavbrott. |
-| **Ingen ström på fas Lx** | En fas visar 0 A medan de andra har last. Kräver strömkännarna BE1–BE3. |
 | **Kompressorn står still trots värmebehov** | Gradminuterna är under −400 och kompressorn har inte gått på 30 minuter. Fångar fallet där pumpen lever men kompressorn inte kan starta. |
-| **Pumpen visar larm** | Pumpens eget larmnummer, inverterlarm eller klass 1-larm. |
-| **Låg framledning / retur** | Framledning under 18 °C eller retur under 15 °C när det är kallare än +5 ute. Det är det närmaste en frysvakt för garaget man kommer utan en egen givare där. |
+| **Kompressorn startar inte** | Pumpen begär start men kompressorn har inte kommit igång på 20 minuter. Varning. |
+| **Pumpen visar larm** | Pumpens eget larmnummer, inverterlarm eller klass 1-larm. Nummer 221 visas vid varje avfrostning och larmar bara om det blir kvar. |
+| **Låg framledning / retur** | Framledning under 18 °C eller retur under 15 °C när det är kallare än +5 ute. |
 | **Lågt varmvatten** | Varmvatten topp under 35 °C. |
+| **Frysrisk i garaget** | Luften vid porten har varit under 5 °C i 30 minuter. Kräver Shelly-modulen, se *Garaget*. |
+| **Kallt i garaget** | Samma givare, under 10 °C i 30 minuter. |
+| **Garagets givare svarar inte** | En givare har varit tyst i 15 minuter, till exempel vid strömavbrott i garaget. |
 | **Eltillsatsen går** | Information (går att stänga av). |
 
 Du får ett meddelande när larmet börjar och ett när det är över. Ett larm som pågår påminner var 2:a timme.
+
+**Det här upptäcks inte:** om säkringen löser på en fas som bara matar elpatronen fortsätter pumpen att svara
+och kompressorn att gå. Då märks det först när det blir så kallt att elpatronen behövs, som låg framledning
+eller gradminuter som fortsätter sjunka. Vilken fas som matar vad i din installation ser du i kopplingsschemat.
 
 **Viktigt:** om strömmen går i hela huset, eller om datorn som kör appen slocknar, kan appen inte
 skicka något. Därför finns en "dead man's switch" (se *Heartbeat* nedan). Den larmar när appen
@@ -44,11 +52,47 @@ skicka något. Därför finns en "dead man's switch" (se *Heartbeat* nedan). Den
 
 Alla gränser går att ändra i `config.toml`.
 
+## El och COP
+
+| Värde | Varifrån | Hur säkert |
+|---|---|---|
+| El till värme, varmvatten och elpatron | Pumpens energilogg, register 32292–32302 | Pumpens egen beräkning, inte en elmätare |
+| Avgiven värme | Energiloggen, register 32284–32286 | Pumpens egen beräkning |
+| COP per timme, dygn och period | Avgiven värme delat med el, ur energiloggen | Så bra som loggen är |
+| El under pågående timme | Aktuell effekt (32306), summerad av appen | Uppskattning, byts mot loggen när timmen är slut |
+| COP just nu | Flöde × temperaturlyft delat med kompressorns effekt | Uppskattning. Kräver att pumpen redovisar flödet (BF1) |
+
+Loggen gäller "senaste timmen". Appen läser den en gång i timmen, tio minuter över, så att inget räknas dubbelt.
+Är appen avstängd en timme saknas den timmen, och appen gissar inte.
+
+Energiloggen finns i en riktig S735-7, och där ingår elpatronens el **inte** i "förbrukad energi för värme".
+Det är ännu inte klarlagt om elpatronens värme ingår i den avgivna värmen. Gör den det visar appen för hög COP
+de timmar elpatronen har gått.
+
+## Garaget (två Shelly Pill)
+
+Den ena modulen sitter vid porten med en givare i luften och ger fryslarm. Den andra sitter vid shunten med
+två givare på golvvärmens framledning och retur, efter shunten, och visar bara om värmen når fram.
+Appen läser dem direkt över wifi, skilt från pumpen, så fryslarmet fungerar även när pumpen är död.
+Värdena skickas aldrig till pumpen.
+
+1. Anslut modulerna till wifi med Shellys app och ge dem fasta IP-adresser i routern.
+2. Ställ in modulernas kringutrustning på *OneWire (DS18B20)* och lägg till givarna.
+3. Fyll i `air_host` och `floor_host` under `[garage]` i `config.toml` och starta om appen.
+4. Håll i en av rörgivarna en stund och se vilket värde som stiger. Är framledning och retur ombytta,
+   sätt `supply_id` och `return_id`. Givarnas nummer syns på `http://<modulens-ip>/rpc/Shelly.GetStatus`
+   som `temperature:<nummer>`.
+5. Prova larmet: sätt `warn_c` över garagets temperatur och `delay_minutes = 1`, starta om, vänta på notisen
+   och ställ tillbaka.
+
 ## Steg 1: Slå på Modbus i pumpen
 
 1. **Meny 5.2 – Nätverksinställningar:** se till att pumpen är ansluten till nätverket (kabel rekommenderas).
 2. **Meny 7.5.9 – Modbus TCP/IP:** aktivera. Pumpen lyssnar då på port 502.
 3. **Meny 3.1.13 – Anslutningar:** skriv upp pumpens IP-adress.
+   Läget *Endast läsning av Modbus* är på från början. Låt det vara på så länge du bara vill övervaka.
+   Stäng av det först när du vill ändra inställningar från appen.
+   Med *IP-adressbegränsning* kan du släppa in bara Raspberry Pi:n.
 4. Ge pumpen en fast IP i routern (DHCP-reservation), annars kan adressen ändras.
 
 Tips: med ett USB-minne i pumpen kan du i meny 7.5.9 välja *Exportera alla register*. Då får du
@@ -69,21 +113,41 @@ git clone https://github.com/thjo100/dragonheat.git
 cd dragonheat/egen-app
 cp config.example.toml config.toml
 nano config.toml          # fyll i pumpens IP och gärna ntfy och heartbeat
-docker compose pull
-docker compose up -d
+./uppgradera.sh           # hämtar och startar senaste versionen
 ```
 
 Öppna sedan `http://<datorns-ip>:8080` i mobilen.
 
-Uppdatera till senaste versionen:
-
-```bash
-git pull && docker compose pull && docker compose up -d
-```
-
-Vill du köra en egen ändring utan att gå via GitHub: `docker compose up -d --build`.
+Versionsnumret syns överst i appen. Vill du köra en egen ändring utan att gå via GitHub:
+`docker compose -f compose.yml -f compose.bygg.yml up -d --build`.
 
 `config.toml` och `data/` ligger i `.gitignore` och hamnar aldrig på GitHub.
+
+### Uppgradera från en annan dator
+
+Raspberry Pi:n behöver SSH påslaget (väljs i Raspberry Pi Imager när kortet skrivs). Användaren ska få köra
+Docker: `sudo usermod -aG docker $USER` på Pi:n en gång, och logga sedan in på nytt.
+
+Från Windows (PowerShell), Mac eller Linux på samma nätverk:
+
+```bash
+ssh pi@raspberrypi.local dragonheat/egen-app/uppgradera.sh          # senaste versionen
+ssh pi@raspberrypi.local dragonheat/egen-app/uppgradera.sh 0.3.0    # gå till en viss version och stanna där
+```
+
+Byt `pi@raspberrypi.local` mot ditt användarnamn och Pi:ns namn eller IP-adress. Versionerna och vad som är
+nytt står i [CHANGELOG.md](CHANGELOG.md). Inget uppgraderas av sig självt.
+
+Så här skyddas dina uppgifter:
+
+- `config.toml` och `data/` ligger på Pi:n utanför containern och följer med både framåt och bakåt.
+- Historiken kopieras till `data/backup/` före varje byte. De fem senaste kopiorna sparas.
+- Startar den nya versionen inte går skriptet tillbaka till den som kördes innan.
+- Kopiorna ligger på samma minneskort. Hämta en till din dator ibland:
+  `scp -r pi@raspberrypi.local:dragonheat/egen-app/data/backup .`
+
+Behöver du läsa tillbaka en kopia: `docker compose down`, lägg kopian som `data/nibe.db`, ta bort
+`data/nibe.db-wal` och `data/nibe.db-shm` om de finns, och kör `docker compose up -d` (med `sudo` för filerna).
 
 ### Utan Docker (Raspberry Pi OS, Debian, Ubuntu)
 
@@ -142,10 +206,12 @@ Det finns en simulerad S735 för att testa appen och larmen:
 
 ```bash
 venv/bin/python simulator.py                    # normal drift, port 5020
-venv/bin/python simulator.py --fault phase      # löst säkring på L2
+venv/bin/python simulator.py --fault start      # kompressorn startar inte, till exempel löst säkring
 venv/bin/python simulator.py --fault compressor # kompressorn står still med värmebehov
 venv/bin/python simulator.py --fault cycle      # kompressorn går av och på var 20:e sekund
+venv/bin/python simulator.py --shelly-port 5080 --garage 3   # kallt garage, moduler på port 5080 och 5081
 venv/bin/python simulator.py --fault alarm      # pumpen visar ett larm
+venv/bin/python simulator.py --fault readonly   # pumpen står i "Endast läsning av Modbus"
 ```
 
 Sätt `host = "127.0.0.1"` och `port = 5020` i `config.toml` medan du testar.
@@ -158,20 +224,35 @@ ruff check .
 pytest
 ```
 
-Testerna startar den simulerade pumpen och appen på riktigt. GitHub Actions kör dem vid varje ändring.
+`tests/test_units.py`, `test_energy.py`, `test_garage.py` och `test_alerts.py` är enhetstester utan nätverk.
+`.github/upgrade-test.sh` provar uppgradering, återgång och en trasig version med riktiga containrar.
+Övriga tester startar den simulerade pumpen och appen på riktigt. GitHub Actions kör dem vid varje ändring.
+
+## Ge ut en ny version
+
+1. Höj `__version__` i `app/__init__.py` och skriv vad som är nytt överst i `CHANGELOG.md`. Ett test kontrollerar att de stämmer överens.
+2. Slå ihop till `main`. Är kontrollerna gröna publiceras imagen som både `latest` och versionsnumret.
+
+Ett publicerat versionsnummer ändras aldrig. Utan höjt nummer flyttas bara `latest`.
+
+## Prototypen
+
+`prototyp/varmepumpen.html` är hela appen i en fil med påhittade värden. Öppna den i en webbläsare.
+Den byggs av samma `index.html` som appen: `python prototyp/bygg.py`. Kör om det när du ändrat sidan.
 
 ## Teknisk information
 
-- Registerlistan kommer från Python-paketet [`nibe`](https://github.com/yozik04/nibe), som även Home Assistant använder.
+- Registerlistan kommer från Python-paketet [`nibe`](https://github.com/yozik04/nibe).
 - Register 3xxxx läses som input registers (funktion 4), 4xxxx som holding registers (funktion 3, skrivs med funktion 16).
   Modbus-adressen är numret minus 30001 respektive 40001.
 - 32-bitarsvärden: S-serien skickar det låga ordet först vid läsning. Appen kontrollerar det automatiskt
   vid start (`word_order = "auto"`) genom att läsa kompressorns drifttid, som är ett litet tal i en ny pump.
   Visar energi eller drifttider orimligt stora värden, sätt `word_order` till `high_first` eller `low_first`.
 - Register för tillbehör som inte finns svarar med fel eller "saknas" och visas inte på översikten.
-- Historiken sparas i SQLite (`data/nibe.db`) och rensas efter 400 dagar.
-- API: `/api/status`, `/api/history?keys=supply,return&hours=24`, `/api/events`, `/api/registers?q=...`,
-  `/api/registers/{nr}` (GET läser, POST skriver). Bra om du vill koppla in Home Assistant eller något annat senare.
+- Historiken sparas i SQLite (`data/nibe.db`) och rensas efter 400 dagar. Energin per timme sparas för alltid.
+- API: `/api/status`, `/api/history?keys=supply,return&hours=24`, `/api/energy?days=30`, `/api/energy/2026-12-22`,
+  `/api/energy.csv`, `/api/events`, `/api/registers?q=...`,
+  `/api/registers/{nr}` (GET läser, POST skriver).
 
 ## Filer
 
@@ -180,8 +261,13 @@ app/main.py           webbserver och avläsning var 30:e sekund
 app/modbus_client.py  läsning och skrivning över Modbus TCP
 app/registers.py      vilka register som visas och vilka inställningar som har egna reglage
 app/alerts.py         larmregler, ntfy och heartbeat
+app/energy.py         el per timme och dygn, COP
+app/garage.py         garagets givare och fryslarm
 app/store.py          historik i SQLite
+app/backup.py         säkerhetskopia av historiken
 app/static/           själva appen (en sida)
+prototyp/             prototypen och koden som bygger den
+uppgradera.sh         uppgradera eller gå tillbaka
 simulator.py          låtsaspump för test
 config.example.toml   alla inställningar med förklaringar
 ```

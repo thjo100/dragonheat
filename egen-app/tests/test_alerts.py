@@ -67,6 +67,20 @@ def test_idle_compressor_without_demand_is_normal(engine, clock):
     assert engine.active == {}
 
 
+def test_compressor_that_never_starts(engine, clock):
+    wants = {"compressor_status": 0, "compressor_freq": 0, "compressor_requested": 60, "priority": 30}
+    evaluate(engine, **wants)
+    clock.now += 20 * 60
+    evaluate(engine, **wants, time_to_start=5)  # pumpens egen väntetid är inget fel
+    assert "start_failed" not in engine.active
+    evaluate(engine, **wants)
+    clock.now += 20 * 60
+    evaluate(engine, **wants)
+    assert "start_failed" in engine.active
+    evaluate(engine, compressor_status=1, compressor_requested=60)
+    assert "start_failed" not in engine.active
+
+
 def test_low_supply_only_alerts_when_cold_outside(engine):
     evaluate(engine, supply=16.0, outdoor=15.0)
     assert "supply_low" not in engine.active
@@ -90,3 +104,39 @@ def test_example_config_loads(monkeypatch):
     monkeypatch.delenv("NIBE_DB", raising=False)
     cfg = load_config(str(ROOT / "config.example.toml"))
     assert cfg.write_password == "" and cfg.ntfy_topic == "" and cfg.heartbeat_url == ""
+
+
+def test_alarm_221_is_silent_during_a_normal_defrost(engine, clock):
+    defrost = {"compressor_status": 0, "alarm_number": 221, "defrosting": 1, "degree_minutes": -780}
+    evaluate(engine, **defrost)
+    clock.now += 10 * 60
+    evaluate(engine, **defrost)
+    clock.now += 30
+    evaluate(engine, **(defrost | {"defrosting": 0}))  # numret ligger kvar en avläsning till
+    clock.now += 30
+    evaluate(engine, compressor_status=1, alarm_number=0, defrosting=0, degree_minutes=-789)
+    assert engine.notifier.sent == []
+
+
+def test_second_alarm_register_is_also_silent_during_defrost(engine, clock):
+    evaluate(engine, compressor_status=0, alarm_number=0, alarm_number_other=221, defrosting=1)
+    assert engine.notifier.sent == []
+
+
+def test_alarm_221_that_stays_is_reported(engine, clock):
+    evaluate(engine, compressor_status=1, alarm_number=221, defrosting=0)
+    clock.now += 3 * 60
+    evaluate(engine, compressor_status=1, alarm_number=221, defrosting=0)
+    assert "pump_alarm" in engine.active
+
+
+def test_defrost_that_never_ends_is_reported(engine, clock):
+    for _ in range(4):
+        evaluate(engine, compressor_status=0, alarm_number=221, defrosting=1)
+        clock.now += 10 * 60
+    assert "pump_alarm" in engine.active
+
+
+def test_other_alarms_during_defrost_are_reported_at_once(engine, clock):
+    evaluate(engine, compressor_status=0, alarm_number=163, defrosting=1)
+    assert "pump_alarm" in engine.active

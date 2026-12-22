@@ -51,6 +51,12 @@ class Notifier:
             log.warning("Heartbeat misslyckades: %s", exc)
 
 
+# S735 visar larmnummer 221 medan den avfrostar, och nollställer det när kompressorn startar igen
+# (avläst på en riktig pump 2026-12-22, avfrostning i minst 8 minuter).
+DEFROST_ALARM = 221
+DEFROST_MAX_MINUTES = 30
+DEFROST_GRACE_MINUTES = 2  # nummer och avfrostning kan slå om vid olika avläsningar
+
 PRIO_NUM = {"min": 1, "low": 2, "default": 3, "high": 4, "urgent": 5}
 LEVEL_PRIORITY = {"critical": "urgent", "warning": "high", "info": "default"}
 LEVEL_TAGS = {"critical": "rotating_light", "warning": "warning", "info": "information_source"}
@@ -65,9 +71,11 @@ class AlertEngine:
         self.fail_count = 0
         self.compressor_last_on = time.time()
         self.dm_below_since: float | None = None
-        self.phase_hits = 0
+        self.start_wanted_since: float | None = None
+        self.defrost_alarm_since: float | None = None
+        self.defrost_seen = 0.0
 
-    async def _set(self, code: str, on: bool, level: str, title: str, message: str = "") -> None:
+    async def set(self, code: str, on: bool, level: str, title: str, message: str = "") -> None:
         now = time.time()
         cur = self.active.get(code)
         if on:
@@ -96,7 +104,7 @@ class AlertEngine:
             await self.notifier.heartbeat(True)
         elif self.fail_count == self.cfg.comm_fail_count:
             await self.notifier.heartbeat(False)
-        await self._set(
+        await self.set(
             "comm_lost",
             self.fail_count >= self.cfg.comm_fail_count,
             "critical", "Värmepumpen svarar inte",
@@ -114,7 +122,19 @@ class AlertEngine:
         alarm = val("alarm_number") or 0
         other = val("alarm_number_other") or 0
         inverter = val("inverter_alarm") or 0
+        fault = val("inverter_fault") or 0
         class1 = val("class1_alarm") or 0
+        if DEFROST_ALARM not in (alarm, other):
+            self.defrost_alarm_since = None
+        else:
+            self.defrost_alarm_since = self.defrost_alarm_since or now
+            if val("defrosting"):
+                self.defrost_seen = now
+            total = (now - self.defrost_alarm_since) / 60
+            outside = (now - max(self.defrost_alarm_since, self.defrost_seen)) / 60
+            if total < DEFROST_MAX_MINUTES and outside < DEFROST_GRACE_MINUTES:
+                alarm = 0 if alarm == DEFROST_ALARM else alarm
+                other = 0 if other == DEFROST_ALARM else other
         parts = []
         if alarm:
             parts.append(f"larmnummer {int(alarm)}")
@@ -122,25 +142,14 @@ class AlertEngine:
             parts.append(f"övrigt larm {int(other)}")
         if inverter:
             parts.append(f"inverterkod {int(inverter)}")
+        if fault:
+            parts.append(f"inverterfel {int(fault)}")
         if class1:
             parts.append("klass 1-larm")
-        await self._set("pump_alarm", bool(parts), "critical", "Pumpen visar larm",
+        await self.set("pump_alarm", bool(parts), "critical", "Pumpen visar larm",
                         ", ".join(parts).capitalize() + ". Se displayen och manualens larmlista.")
 
-        # 2. Fasbortfall via strömkännarna BE1-BE3 (om de finns)
-        currents = [val("current_l1"), val("current_l2"), val("current_l3")]
-        if all(isinstance(c, (int, float)) for c in currents):
-            low = [i + 1 for i, c in enumerate(currents) if c < self.cfg.phase_min_amp]
-            high = any(c > self.cfg.phase_other_amp for c in currents)
-            self.phase_hits = self.phase_hits + 1 if (low and high) else 0
-            await self._set(
-                "phase_loss", self.phase_hits >= 2, "critical",
-                f"Ingen ström på fas {', '.join('L' + str(p) for p in low)}",
-                "Troligen en löst säkring. "
-                f"Ström L1/L2/L3: {currents[0]:.1f}/{currents[1]:.1f}/{currents[2]:.1f} A.",
-            )
-
-        # 3. Kompressorn borde gå men står still
+        # 2. Kompressorn borde gå men står still
         comp_on = val("compressor_status") == 1 or (val("compressor_freq") or 0) > 0
         if comp_on:
             self.compressor_last_on = now
@@ -156,25 +165,40 @@ class AlertEngine:
             and (now - self.dm_below_since) / 60 >= self.cfg.compressor_idle_minutes
             and idle_min >= self.cfg.compressor_idle_minutes
         )
-        blocked = val("blocked") or val("blocked_compressors")
+        # 32175 (blockerade kompressorer) används inte: den riktiga pumpen visar 2 även när allt går normalt
+        blocked = val("blocked")
         extra = " Pumpen rapporterar att kompressorn är blockerad." if blocked else ""
-        await self._set(
+        await self.set(
             "compressor_idle", should, "critical", "Kompressorn står still trots värmebehov",
             f"Gradminuter {dm}. "
             f"Den har inte gått på {int(idle_min)} min. Kan vara en löst säkring eller ett larm.{extra}",
         )
 
+        # 3. Pumpen begär start men kompressorn kommer inte igång. Märks tidigare än gradminuterna.
+        # Bara varning: hur S735 använder registret för begärd frekvens är inte kontrollerat mot en riktig pump.
+        waiting = (val("time_to_start") or 0) > 0 or val("defrosting") or blocked or val("priority") == 10
+        if not comp_on and (val("compressor_requested") or 0) > 0 and not waiting:
+            self.start_wanted_since = self.start_wanted_since or now
+        else:
+            self.start_wanted_since = None
+        wanted_min = (now - self.start_wanted_since) / 60 if self.start_wanted_since else 0
+        await self.set(
+            "start_failed", wanted_min >= self.cfg.start_fail_minutes, "warning", "Kompressorn startar inte",
+            f"Pumpen har begärt start i {int(wanted_min)} min men kompressorn står still. "
+            "Kontrollera pumpens säkringar, alla tre faserna.",
+        )
+
         # 4. Frysvakt och kalla temperaturer
         supply, ret, hw = val("supply"), val("return"), val("hw_top")
         cold_out = (val("outdoor") if val("outdoor") is not None else -99) < 5  # på sommaren är låg framledning normalt
-        await self._set("supply_low", cold_out and supply is not None and supply < self.cfg.supply_min_c, "warning", "Låg framledningstemperatur",
+        await self.set("supply_low", cold_out and supply is not None and supply < self.cfg.supply_min_c, "warning", "Låg framledningstemperatur",
                         f"Framledningen är {supply} °C. Risk att värmen inte räcker, tänk på garaget.")
-        await self._set("return_low", cold_out and ret is not None and ret < self.cfg.return_min_c, "warning", "Låg returtemperatur",
+        await self.set("return_low", cold_out and ret is not None and ret < self.cfg.return_min_c, "warning", "Låg returtemperatur",
                         f"Returen är {ret} °C. Kontrollera att pumpen värmer.")
-        await self._set("hw_low", hw is not None and hw < self.cfg.hot_water_min_c, "warning", "Lågt varmvatten",
+        await self.set("hw_low", hw is not None and hw < self.cfg.hot_water_min_c, "warning", "Lågt varmvatten",
                         f"Varmvattnet är {hw} °C.")
 
         # 5. Eltillsats (info)
         if self.cfg.notify_add_heat:
             p = val("add_heat_power") or 0
-            await self._set("add_heat", p > 0, "info", "Eltillsatsen går", f"Effekt {p} kW.")
+            await self.set("add_heat", p > 0, "info", "Eltillsatsen går", f"Effekt {p} kW.")

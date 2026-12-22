@@ -7,14 +7,18 @@ import logging
 import os
 import time
 from contextlib import asynccontextmanager
+from datetime import date
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from .alerts import AlertEngine, Notifier
+from . import __version__
+from .alerts import DEFROST_ALARM, AlertEngine, Notifier
 from .config import load_config
+from .energy import EnergyMeter
+from .garage import Garage
 from .modbus_client import NibeModbus, PumpError
 from .registers import DASHBOARD, PRIORITY_SV, SETTINGS, load_registers
 from .store import Store
@@ -22,12 +26,16 @@ from .store import Store
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("nibe")
 
+COMMIT = os.environ.get("NIBE_COMMIT", "")[:7]
 cfg = load_config()
 REGS = load_registers()
 store = Store(cfg.db_path)
+energy = EnergyMeter(store.db, cfg.price_per_kwh)
 pump = NibeModbus(cfg.host, cfg.port, cfg.unit_id, cfg.word_order)
 notifier = Notifier(cfg)
 engine = AlertEngine(cfg, store, notifier)
+garage = Garage(cfg, engine)
+GARAGE_KEYS = [s[0] for s in garage.sensors]
 
 class CompressorTracker:
     """Håller koll på när kompressorn startar och stannar."""
@@ -82,11 +90,13 @@ def stop_reason(v: dict) -> str:
         return (v.get(k) or {}).get("value")
     if g("compressor_status") == 1 or (g("compressor_freq") or 0) > 0:
         return "Går"
+    if g("defrosting") and g("alarm_number") == DEFROST_ALARM:
+        return "Avfrostning"
     if g("alarm_number"):
         return f"Larm {int(g('alarm_number'))}"
     if g("defrosting"):
         return "Avfrostning"
-    if g("blocked") or g("blocked_compressors"):
+    if g("blocked"):
         return "Blockerad"
     if (g("time_to_start") or 0) > 0:
         return f"Väntar på omstart ({int(g('time_to_start'))} min)"
@@ -95,6 +105,21 @@ def stop_reason(v: dict) -> str:
     if g("degree_minutes") is not None and g("degree_minutes") > -60:
         return "Inget behov (gradminuter nära noll)"
     return "Okänd, kontrollera pumpen"
+
+
+def live_heat(v: dict, comp_on: bool) -> dict | None:
+    """Uppskattad värmeeffekt och COP just nu: flöde x temperaturlyft över kondensorn.
+
+    Kräver att pumpen redovisar flödet (BF1). Elpatronen antas sitta efter BT12 och räknas då inte med.
+    """
+    def g(k):
+        return (v.get(k) or {}).get("value")
+    flow, out, back, power = g("flow"), g("condenser"), g("return"), g("compressor_power")
+    if not comp_on or not flow or flow <= 0 or None in (out, back, power) or power < 100 or out <= back:
+        return None
+    heat_kw = flow / 60 * 4.19 * (out - back)
+    cop = heat_kw * 1000 / power
+    return {"heat_kw": round(heat_kw, 2), "cop": round(cop, 1)} if cop < 10 else None
 
 
 comp = CompressorTracker()
@@ -133,6 +158,8 @@ async def poll_once() -> None:
     on = values.get("compressor_status", {}).get("value") == 1 or (values.get("compressor_freq", {}).get("value") or 0) > 0
     reason = stop_reason(values)
     comp.update(on, reason)
+    energy.update(values, on)
+    state["live"] = live_heat(values, on)
     state["reason"] = reason
     samples = {k: v["value"] for k, v in values.items()}
     samples["compressor_on"] = 1 if on else 0
@@ -157,15 +184,28 @@ async def poller() -> None:
         await asyncio.sleep(cfg.poll_seconds)
 
 
+async def garage_poller() -> None:
+    """Egen slinga, så att fryslarmet fungerar även när pumpen inte svarar."""
+    while garage.enabled:
+        try:
+            store.add_samples(await garage.poll())
+        except Exception:
+            log.exception("Garagets avläsning misslyckades")
+        await asyncio.sleep(max(cfg.poll_seconds, 1))
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    task = asyncio.create_task(poller())
+    log.info("Version %s %s", __version__, COMMIT)
+    store.note_version(__version__)
+    tasks = [asyncio.create_task(poller()), asyncio.create_task(garage_poller())]
     yield
-    task.cancel()
+    for task in tasks:
+        task.cancel()
     pump.close()
 
 
-app = FastAPI(title="Nibe S735", lifespan=lifespan)
+app = FastAPI(title="Nibe S735", version=__version__, lifespan=lifespan)
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
@@ -180,12 +220,20 @@ async def manifest():
     return FileResponse(os.path.join(STATIC, "manifest.webmanifest"), media_type="application/manifest+json")
 
 
+@app.get("/api/version")
+async def version():
+    return {"version": __version__, "commit": COMMIT}
+
+
 @app.get("/api/status")
 async def status():
     return {
         **state,
+        "version": __version__,
+        "commit": COMMIT,
         "alerts": [a.__dict__ for a in engine.active.values()],
         "compressor": comp.summary(),
+        "garage": {**garage.summary(), "lowest_24h": store.lowest("garage_air")} if garage.enabled else None,
         "word_order": pump.word_order,
         "write_enabled": bool(cfg.write_password),
         "settings": [
@@ -197,7 +245,29 @@ async def status():
 
 @app.get("/api/history")
 async def history(keys: str, hours: float = 24):
-    return {k: store.history(k, hours) for k in keys.split(",") if k in DASHBOARD or k == "compressor_on"}
+    return {k: store.history(k, hours) for k in keys.split(",") if k in DASHBOARD or k in GARAGE_KEYS or k == "compressor_on"}
+
+
+@app.get("/api/energy")
+async def energy_days(days: int = 30):
+    return energy.days(max(1, min(days, 400)))
+
+
+@app.get("/api/energy/{day}")
+async def energy_day(day: date):
+    return energy.day(day)
+
+
+@app.get("/api/energy.csv")
+async def energy_csv(days: int = 400):
+    cols = ["date", "total", "heat_in", "hw_in", "add", "unsplit", "heat_out", "hw_out", "cop", "cop_heat",
+            "cop_hw", "cop_system", "outdoor", "comp_h", "starts", "defrosts", "logged_hours"]
+    rows = energy.days(max(1, min(days, 3660)))["days"]
+    # Semikolon och decimalkomma, så att filen öppnas rätt i svensk Excel
+    lines = [";".join(cols)] + [
+        ";".join("" if r[c] is None else str(r[c]).replace(".", ",") for c in cols) for r in rows]
+    return PlainTextResponse("\ufeff" + "\n".join(lines) + "\n", media_type="text/csv; charset=utf-8",
+                             headers={"Content-Disposition": "attachment; filename=varmepumpen-energi.csv"})
 
 
 @app.get("/api/events")
@@ -246,6 +316,9 @@ async def write_register(number: int, body: WriteBody, request: Request):
         new = await pump.read(reg)
     except PumpError as exc:
         raise HTTPException(400, str(exc)) from exc
+    for key, num in DASHBOARD.items():  # visa det nya värdet direkt, utan att vänta på nästa avläsning
+        if num == number and key in state["values"]:
+            state["values"][key].update(new)
     msg = f"{reg.title} ({number}): {old['value']} -> {new['value']} (från {request.client.host if request.client else '?'})"
     store.add_event("change", "write", msg)
     log.info("Skrev %s", msg)

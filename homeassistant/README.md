@@ -36,9 +36,8 @@ den kan larma även när strömmen går.
 |---|---|
 | 30002, 30006, 30008, 31018, 30009, 30010, 30020, 30021, 30027 | Temperaturer |
 | 31101, 31047, 31049, 31029, 40012 | Kompressor på/av, frekvens, effekt, prioritet, gradminuter |
-| 31820, 31531, 31133, 32175 | Avfrostning, tid till omstart, blockering |
+| 31820, 31531, 31133 | Avfrostning, tid till omstart, blockering |
 | 31976, 32196, 30143 | Larm |
-| 30051, 30049, 30047 | Ström per fas (om strömkännare finns) |
 | 31028, 32306 | Eltillsats, effekt just nu |
 | 40027, 40031, 40035, 40039, 40238, 40103 | Värmekurva, förskjutning, min/max fram, driftläge, max eltillsats |
 | 40057, 40066, 40105, 40110 | Varmvattenbehov, periodisk höjning, ventilation, fläkt |
@@ -64,7 +63,7 @@ Integrationen läser pumpen en gång i minuten.
 Installera **Home Assistant**-appen (iOS/Android) och logga in. Då får du:
 
 - Panelen i mobilen.
-- Push-notiser. Kritiska larm (pumpen svarar inte, fas saknas, kompressorn står still, pumpens egna larm)
+- Push-notiser. Kritiska larm (pumpen svarar inte, kompressorn står still, pumpens egna larm)
   skickas som *critical*. På iPhone går de igenom ljudlöst läge, och på Android används larmkanalen.
 
 Larmen i paketet:
@@ -72,7 +71,6 @@ Larmen i paketet:
 | Larm | När |
 |---|---|
 | Pumpen svarar inte | Ingen kontakt på 3 minuter, till exempel en löst säkring på fasen som driver styrningen |
-| Fas saknas | En fas på 0 A medan en annan har last, i 2 minuter (kräver strömkännare) |
 | Kompressorn står still trots värmebehov | Gradminuter under −400 i 30 minuter. Notisen säger varför enligt pumpen |
 | Pumpen larmar | Larmnummer eller klass 1-larm |
 | Låg framledning | Under 18 °C i 15 minuter när det är under +5 ute |
@@ -93,9 +91,9 @@ välj *Raw-konfigurationsredigerare* i menyn med tre punkter. Klistra in `nibe_d
 
 Panelen har tre flikar:
 - **Översikt:** kompressorn går eller inte, hur länge, varför den står still, förra stoppets längd,
-  starter och drifttid idag, temperaturer, ström per fas och eltillsats.
-- **Grafer:** kompressor och orsak över dygnet, frekvens och gradminuter, värmesystemet, varmvatten,
-  faser och drifttid per dag.
+  starter och drifttid idag, temperaturer och eltillsats.
+- **Grafer:** kompressor och orsak över dygnet, frekvens och gradminuter, värmesystemet, varmvatten
+  och drifttid per dag.
 - **Inställningar:** värmekurva, förskjutning, min/max framledning, driftläge, max eltillsats,
   varmvattenbehov, periodisk varmvattenhöjning, ventilation, fläkt och larmgränser.
 
@@ -108,7 +106,7 @@ En stopptid som börjar om vid omstart av Home Assistant är normalt.
 
 ## Bra att veta
 
-- Kör inte den egna appen och Home Assistant mot pumpen samtidigt innan du har sett att pumpen klarar två
-  Modbus-anslutningar. Välj den ena.
+- Nibes ändringslogg säger att S-serien tar emot upp till fem Modbus-klienter samtidigt (från version 2.27.5),
+  så den egna appen och Home Assistant bör kunna köra parallellt. Det är inte provat mot den här pumpen.
 - Öppna aldrig port 502 mot internet. För åtkomst hemifrån: Home Assistants egen molntjänst (Nabu Casa)
   eller tillägget Tailscale.

@@ -32,12 +32,27 @@ def test_normal_operation(start):
     assert httpx.get(app.url).status_code == 200
 
 
-def test_blown_fuse_on_l2_raises_alert(start):
-    app = start(fault="phase")
-    s = wait_status(app, lambda s: "phase_loss" in codes(s))
-    alert = next(a for a in s["alerts"] if a["code"] == "phase_loss")
-    assert alert["level"] == "critical"
-    assert "L2" in alert["title"]
+def test_energy_is_summed_and_exported(start):
+    app = start()
+    s = wait_status(app, lambda s: s["online"] and s["live"])
+    assert 2 < s["live"]["cop"] < 7
+    end = time.time() + 20
+    while time.time() < end:
+        days = httpx.get(f"{app.url}/api/energy").json()["days"]
+        if days and days[-1]["comp_h"] is not None and days[-1]["outdoor"] is not None:
+            break
+        time.sleep(0.5)
+    day = httpx.get(f"{app.url}/api/energy/{days[-1]['date']}").json()
+    assert day["hours"]
+    csv = httpx.get(f"{app.url}/api/energy.csv").text
+    assert csv.lstrip("\ufeff").startswith("date;total;")
+
+
+def test_read_only_pump_gives_a_helpful_message(start):
+    app = start(fault="readonly")
+    r = httpx.post(f"{app.url}/api/registers/40027", json={"value": 8, "password": PASSWORD})
+    assert r.status_code == 400
+    assert "7.5.9" in r.json()["detail"]
 
 
 def test_pump_alarm_is_reported(start):
@@ -56,15 +71,40 @@ def test_dead_pump_raises_alert(start):
 
 def test_write_setting(start):
     app = start()
+    wait_status(app, lambda s: s["online"])
     url = f"{app.url}/api/registers/40027"
     assert httpx.post(url, json={"value": 8, "password": "fel"}).status_code == 401
     assert httpx.post(url, json={"value": 99, "password": PASSWORD}).status_code == 400
     assert httpx.get(url).json()["value"] == 7
     assert httpx.post(url, json={"value": 8, "password": PASSWORD}).json()["value"] == 8
     assert httpx.get(url).json()["value"] == 8
+    assert httpx.get(f"{app.url}/api/status").json()["values"]["heat_curve"]["value"] == 8
 
 
 def test_write_disabled_without_password(start):
     app = start(password="")
     r = httpx.post(f"{app.url}/api/registers/40027", json={"value": 8, "password": ""})
     assert r.status_code == 403
+
+
+def test_garage_temperatures_are_shown_and_stored(start):
+    app = start(garage=16)
+    s = wait_status(app, lambda s: s["garage"] and s["garage"]["sensors"]["garage_return"]["value"])
+    sensors = {k: v["value"] for k, v in s["garage"]["sensors"].items()}
+    assert sensors["garage_supply"] > sensors["garage_return"] > sensors["garage_air"] > 15
+    assert s["garage"]["heat_reaches_floor"] is True
+    assert httpx.get(f"{app.url}/api/history?keys=garage_air").json()["garage_air"]
+
+
+def test_frost_alarm_works_when_the_pump_is_dead(start):
+    app = start(garage=3, garage_config="delay_minutes = 0.05\nlost_minutes = 0.1\n")
+    s = wait_status(app, lambda s: "garage_freeze" in codes(s))
+    assert "garage_cold" not in codes(s)  # ett larm räcker
+    stop(app.pump)  # stänger både pumpen och modulerna
+    s = wait_status(app, lambda s: {"comm_lost", "garage_air_lost", "garage_floor_lost"} <= codes(s), timeout=60)
+    assert "garage_freeze" in codes(s)  # larmet släpper inte bara för att givaren tystnar
+
+
+def test_garage_is_hidden_until_configured(start):
+    s = wait_status(start(), lambda s: s["online"])
+    assert s["garage"] is None

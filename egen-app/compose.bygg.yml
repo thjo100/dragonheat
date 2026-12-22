@@ -1,0 +1,6 @@
+# Bygg en egen ändring på plats i stället för att hämta från GitHub:
+#   docker compose -f compose.yml -f compose.bygg.yml up -d --build
+services:
+  nibe:
+    image: dragonheat:egen
+    build: .

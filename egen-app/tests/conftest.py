@@ -45,18 +45,24 @@ def stop(proc: subprocess.Popen) -> None:
 class Running:
     """En simulerad pump och en app som läser den varje sekund."""
 
-    def __init__(self, tmp_path: Path, fault: str = "none", password: str = PASSWORD):
-        self.pump_port, self.web_port = free_port(), free_port()
+    def __init__(self, tmp_path: Path, fault: str = "none", password: str = PASSWORD, garage: float | None = None,
+                 garage_config: str = ""):
+        self.pump_port, self.web_port, shelly = free_port(), free_port(), free_port()
+        while shelly + 1 in (self.pump_port, self.web_port):  # modul två ligger på porten efter
+            shelly = free_port()
         self.url = f"http://127.0.0.1:{self.web_port}"
         config = tmp_path / "config.toml"
         config.write_text(
             f'[pump]\nhost = "127.0.0.1"\nport = {self.pump_port}\npoll_seconds = 1\n'
-            f'[web]\nwrite_password = "{password}"\n',
+            f'[web]\nwrite_password = "{password}"\n'
+            + (f'[garage]\nair_host = "127.0.0.1:{shelly}"\nfloor_host = "127.0.0.1:{shelly + 1}"\n{garage_config}'
+               if garage is not None else ""),
             encoding="utf-8",
         )
         env = {**os.environ, "NIBE_CONFIG": str(config), "NIBE_DB": str(tmp_path / "nibe.db")}
         self.pump = subprocess.Popen(
-            [sys.executable, "simulator.py", "--port", str(self.pump_port), "--fault", fault], cwd=ROOT
+            [sys.executable, "simulator.py", "--port", str(self.pump_port), "--fault", fault,
+             *(["--shelly-port", str(shelly), "--garage", str(garage)] if garage is not None else [])], cwd=ROOT
         )
         self.web = None
         try:

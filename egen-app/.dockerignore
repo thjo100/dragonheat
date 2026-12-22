@@ -6,3 +6,7 @@ venv
 **/__pycache__
 .pytest_cache
 .ruff_cache
+prototyp
+uppgradera.sh
+compose*.yml
+.env

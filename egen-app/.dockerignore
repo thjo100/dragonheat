@@ -8,5 +8,6 @@ venv
 .ruff_cache
 prototyp
 uppgradera.sh
+installera.sh
 compose*.yml
 .env

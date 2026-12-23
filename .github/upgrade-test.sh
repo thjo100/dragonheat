@@ -27,7 +27,7 @@ running() { curl -fs localhost:8080/api/version | grep -o '[0-9.]*[0-9]' | head 
 [ "$(running)" = 9.0.1 ] || fail "9.0.1 kör inte"
 ./uppgradera.sh
 [ "$(running)" = 9.0.2 ] || fail "senaste versionen kör inte"
-curl -fs localhost:8080/api/events | grep -q 'från 9.0.1 till 9.0.2' || fail "historiken följde inte med"
+grep -q 'från 9.0.1 till 9.0.2' <<< "$(curl -fs localhost:8080/api/events)" || fail "historiken följde inte med"
 ls data/backup/nibe-*-v9.0.1.db >/dev/null || fail "säkerhetskopian saknas"
 if ./uppgradera.sh 9.0.3; then fail "den trasiga versionen borde ge fel"; fi
 [ "$(running)" = 9.0.2 ] || fail "gick inte tillbaka efter den trasiga versionen"

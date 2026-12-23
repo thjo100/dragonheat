@@ -104,13 +104,16 @@ Nibes egen lista för just din pump och mjukvaruversion.
 Appen behöver en dator som alltid är på i samma nätverk som pumpen, till exempel en Raspberry Pi,
 en NAS med Docker eller en gammal dator.
 
+**Har du en ny Raspberry Pi?** Följ [Raspberry Pi:n, steg för steg](RASPBERRY.md). Den tar med allt från minneskortet till
+att nå appen utanför hemmet.
+
 ### Med Docker (enklast)
 
 Kräver ett 64-bitars operativsystem, på Raspberry Pi alltså *Raspberry Pi OS (64-bit)*.
 GitHub bygger en färdig image vid varje ändring på `main`, så Raspberry Pi:n behöver inte bygga något.
 
 ```bash
-git clone https://github.com/thjo100/dragonheat.git
+git clone -b main https://github.com/thjo100/dragonheat.git
 cd dragonheat/egen-app
 cp config.example.toml config.toml
 nano config.toml          # fyll i pumpens IP och gärna ntfy och heartbeat
@@ -153,7 +156,7 @@ Behöver du läsa tillbaka en kopia: `docker compose down`, lägg kopian som `da
 ### Utan Docker (Raspberry Pi OS, Debian, Ubuntu)
 
 ```bash
-git clone https://github.com/thjo100/dragonheat.git
+git clone -b main https://github.com/thjo100/dragonheat.git
 cd dragonheat/egen-app
 python3 -m venv venv
 venv/bin/pip install -r requirements.txt
@@ -190,6 +193,7 @@ om felet är pumpen, strömmen, routern eller datorn som kör appen.
 Öppna **inte** port 502 eller 8080 mot internet. Modbus har ingen inloggning, så vem som helst skulle
 kunna ändra pumpen. Använd i stället [Tailscale](https://tailscale.com) (gratis för privat bruk) på
 datorn som kör appen och på mobilen. Då når du appen var du än är, utan öppna portar.
+Så gör du steg för steg: [Raspberry Pi:n](RASPBERRY.md).
 
 Lägg till sidan på hemskärmen (Dela → Lägg till på hemskärmen) så ser den ut som en vanlig app.
 
@@ -269,6 +273,7 @@ app/store.py          historik i SQLite
 app/backup.py         säkerhetskopia av historiken
 app/static/           själva appen (en sida)
 prototyp/             prototypen och koden som bygger den
+installera.sh         gör en ny Raspberry Pi klar
 uppgradera.sh         uppgradera eller gå tillbaka
 simulator.py          låtsaspump för test
 config.example.toml   alla inställningar med förklaringar

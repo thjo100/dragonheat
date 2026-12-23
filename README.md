@@ -50,29 +50,27 @@ flowchart LR
 
 ## Kom igång
 
-Du behöver en Raspberry Pi (64-bitars system) med Docker och git i samma nätverk som pumpen.
+Du behöver en Raspberry Pi med ett minneskort, i samma nätverk som pumpen.
 
 1. Slå på Modbus TCP/IP i pumpens meny 7.5.9 och låt *Endast läsning av Modbus* vara på.
 2. Ge pumpen en fast IP-adress i routern.
-3. Installera appen på Raspberry Pi:n:
+3. Följ [Raspberry Pi:n, steg för steg](egen-app/RASPBERRY.md). Ett skript installerar allt, även Tailscale så att du
+   når appen utanför hemmet utan att öppna portar:
 
    ```bash
-   git clone https://github.com/thjo100/dragonheat.git
-   cd dragonheat/egen-app
-   cp config.example.toml config.toml
-   nano config.toml     # fyll i pumpens IP-adress
-   ./uppgradera.sh
+   git clone -b main https://github.com/thjo100/dragonheat.git
+   dragonheat/egen-app/installera.sh <pumpens-ip>
    ```
 
-4. Öppna `http://<raspberryns-ip>:8080` i mobilen och lägg till sidan på hemskärmen.
+4. Öppna `http://varmepump.local:8080` hemma, eller `http://varmepump:8080` med Tailscale på.
 
 Larm i mobilen, garagets moduler och installation utan Docker beskrivs i [den fullständiga guiden](egen-app/README.md).
 
 ### Uppgradera från en annan dator
 
 ```bash
-ssh pi@raspberrypi.local dragonheat/egen-app/uppgradera.sh          # senaste versionen
-ssh pi@raspberrypi.local dragonheat/egen-app/uppgradera.sh 0.3.0    # en viss version
+ssh pi@varmepump dragonheat/egen-app/uppgradera.sh          # senaste versionen
+ssh pi@varmepump dragonheat/egen-app/uppgradera.sh 0.3.0    # en viss version
 ```
 
 Inställningar och historik ligger kvar, och historiken säkerhetskopieras först. Startar den nya versionen inte
@@ -99,5 +97,5 @@ publiceras `ghcr.io/thjo100/dragonheat` för Raspberry Pi och vanlig PC. Inget i
 
 ## Säkerhet
 
-- Öppna aldrig port 502 eller 8080 mot internet. Använd till exempel Tailscale för att nå appen utifrån.
+- Öppna aldrig port 502 eller 8080 mot internet. Använd Tailscale för att nå appen utifrån.
 - Repot är publikt. Lägg aldrig in `config.toml`, ntfy-ämne, healthchecks-adress eller lösenord.

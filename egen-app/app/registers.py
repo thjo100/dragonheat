@@ -58,7 +58,8 @@ class Register:
 
 
 # Snävare gränser än i registerlistan, som gäller hela S-serien. Råa värden.
-LIMITS = {40103: (0, 900)}  # eltillsats: S735-7 har en elpatron på 9 kW (installatörshandboken, meny 7.1.5.1)
+# Max eltillsats: ägaren har valt högst 5 kW. Elpatronen i S735-7 klarar 9 kW (installatörshandboken, meny 7.1.5.1).
+LIMITS = {40103: (0, 500)}
 
 
 def load_registers(model_file: str = "s735.json") -> dict[int, Register]:
@@ -201,8 +202,7 @@ SETTINGS: list[dict] = [
      "options": {"0": "Auto", "1": "Manuellt", "2": "Endast tillsats"},
      "warn": [{"is": 2, "text": "Då värmer bara elpatronen. Det blir dyrt."}]},
     {"key": "max_add_heat", "group": "Drift och el", "label": "Max eltillsats", "step": 0.5,
-     "warn": [{"below": 0.5, "text": "Utan elpatron kan huset och garaget bli för kalla när det är riktigt kallt ute."},
-              {"above": 5, "text": "Kontrollera att husets säkring klarar det."}]},
+     "warn": [{"below": 0.5, "text": "Utan elpatron kan huset och garaget bli för kalla när det är riktigt kallt ute."}]},
     {"key": "spa_active", "group": "Drift och el", "label": "Smart prisanpassning", "options": {"0": "Av", "1": "På"}},
 ]
 

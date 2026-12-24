@@ -8,7 +8,7 @@ Versionsnumret syns överst i appen. Samma nummer finns som tagg på imagen, så
 - Allt om en ändring finns i samma ruta: förklaring, plus och minus, vad som är vanligt, lösenord och eventuellt fel.
   Spara går bara att trycka på när något är ändrat, och efteråt går det att ångra.
 - Rutan varnar innan du sparar något som kan ge problem, till exempel Endast tillsats.
-- Max eltillsats går att välja upp till 9 kW, som är elpatronens storlek i S735-7. Förut stod det 45.
+- Max eltillsats går inte att höja över 5 kW från appen, inte heller under Alla register. Förut stod det 45.
 - Inställningarna syns även när ändringar är avstängda.
 
 ## 0.5.0

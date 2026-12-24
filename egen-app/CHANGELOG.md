@@ -2,6 +2,17 @@
 
 Versionsnumret syns överst i appen. Samma nummer finns som tagg på imagen, så det går att gå tillbaka.
 
+## 0.5.0
+
+- Fliken Förklaringar: vad varje värde betyder, vad som är normalt och hur du ökar, minskar eller åtgärdar.
+- Värdena på Idag har fått en bedömning (Normalt, Håll koll eller Åtgärda) och går att trycka på.
+- Larmen visar vad du ska göra, steg för steg.
+- Nya notiser: för lite luft genom pumpen, kall frånluft och att värmen inte räcker till.
+- Gårdagen bedöms varje morgon: elpatron i milt väder, låg COP, många starter eller avfrostningar.
+- Notisen varje gång elpatronen startar är avstängd från början, eftersom det är normalt vid kyla. Den som har
+  `notify_add_heat = true` i sin config.toml får den fortfarande.
+- Larmnummer från pumpen får en kort förklaring, från Nibes lista för äldre modeller.
+
 ## 0.4.0
 
 Bygger på en genomläsning av alla register i en riktig S735-7.

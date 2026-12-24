@@ -9,6 +9,7 @@ from dataclasses import dataclass
 import httpx
 
 from .config import Config
+from .guide import COP_LOW, MILD_C, alarm_text
 from .store import Store
 
 log = logging.getLogger(__name__)
@@ -74,16 +75,19 @@ class AlertEngine:
         self.start_wanted_since: float | None = None
         self.defrost_alarm_since: float | None = None
         self.defrost_seen = 0.0
+        self.since: dict[str, float] = {}
 
-    async def set(self, code: str, on: bool, level: str, title: str, message: str = "") -> None:
+    async def set(self, code: str, on: bool, level: str, title: str, message: str = "",
+                  push: bool = True) -> None:
         now = time.time()
         cur = self.active.get(code)
         if on:
             if cur is None:
                 self.active[code] = ActiveAlert(code, level, title, message, now, now)
                 self.store.add_event(level, code, f"{title}. {message}")
-                await self.notifier.push("Nibe: " + title, message,
-                                         LEVEL_PRIORITY[level], LEVEL_TAGS[level])
+                if push:
+                    await self.notifier.push("Nibe: " + title, message,
+                                             LEVEL_PRIORITY[level], LEVEL_TAGS[level])
             else:
                 cur.message, cur.title = message, title
                 if now - cur.last_sent > self.cfg.repeat_minutes * 60 and level != "info":
@@ -97,6 +101,30 @@ class AlertEngine:
             self.store.add_event("ok", code, msg)
             if cur.level != "info":
                 await self.notifier.push("Nibe: OK igen", msg, "default", "white_check_mark")
+
+    def _held(self, code: str, on: bool, minutes: float) -> bool:
+        """Sant när något har varit fel i minst så här många minuter i sträck."""
+        if not on:
+            self.since.pop(code, None)
+            return False
+        return time.time() - self.since.setdefault(code, time.time()) >= minutes * 60
+
+    async def day_result(self, day: dict | None) -> None:
+        """Gårdagens siffror. Bara nästan hela dygn bedöms, annars blir jämförelsen fel."""
+        if not day or day["logged_hours"] < 20:
+            day = None
+        cfg, out = self.cfg, day["outdoor"] if day else None
+        cop = day["cop"] if day else None
+        mild = out is not None and out > MILD_C
+        await self.set("add_mild", bool(day) and mild and day["add"] >= cfg.add_mild_kwh, "info",
+                       "Elpatronen gick mycket fast det var milt",
+                       f"{day['add']:.1f} kWh igår, {out} °C ute i snitt. Titta på luftflödet och filtret.".replace(".", ",", 1) if mild else "")
+        await self.set("cop_low", cop is not None and cop < COP_LOW and out is not None and out > -10, "info", "Låg COP igår",
+                       f"COP var {cop}. Titta på luftflödet och filtret.")
+        await self.set("many_starts", bool(day) and day["starts"] >= cfg.starts_per_day, "info", "Kompressorn startade ofta igår",
+                       f"{day['starts']} starter. Öppna gärna fler termostater." if day else "")
+        await self.set("many_defrosts", bool(day) and day["defrosts"] >= cfg.defrosts_per_day, "info", "Många avfrostningar igår",
+                       f"{day['defrosts']} gånger. Titta på filtret och frånluftsventilerna." if day else "")
 
     async def comm_result(self, ok: bool, error: str = "") -> None:
         self.fail_count = 0 if ok else self.fail_count + 1
@@ -142,7 +170,7 @@ class AlertEngine:
                 other = 0 if other == DEFROST_ALARM else other
         parts = []
         if alarm:
-            parts.append(f"larmnummer {int(alarm)}")
+            parts.append(alarm_text(int(alarm)))
         if other and other != alarm:
             parts.append(f"övrigt larm {int(other)}")
         if inverter:
@@ -203,7 +231,21 @@ class AlertEngine:
         await self.set("hw_low", hw is not None and hw < self.cfg.hot_water_min_c, "warning", "Lågt varmvatten",
                         f"Varmvattnet är {hw} °C.")
 
-        # 5. Eltillsats (info)
-        if self.cfg.notify_add_heat:
-            p = val("add_heat_power") or 0
-            await self.set("add_heat", p > 0, "info", "Eltillsatsen går", f"Effekt {p} kW.")
+        # 5. Kompressorn går men hinner inte med
+        await self.set("heat_deficit", self._held("heat_deficit", dm is not None and dm < self.cfg.dm_deep and not should,
+                                                  self.cfg.dm_deep_hours * 60),
+                       "warning", "Värmen räcker inte till",
+                       f"Gradminuter {dm}. Elda gärna, och sänk värmen i garaget om det går.")
+
+        # 6. Luften, som är pumpens värmekälla
+        air, exhaust = val("airflow"), val("exhaust_air")
+        await self.set("airflow_low", self._held("airflow_low", air is not None and air < self.cfg.airflow_min, 30),
+                       "warning", "För lite luft genom pumpen",
+                       f"Luftflödet är {air} m³/h. Titta på filtret, ventilerna och fläkten.")
+        await self.set("exhaust_cold", self._held("exhaust_cold", exhaust is not None and exhaust < self.cfg.exhaust_min_c, 60),
+                       "warning", "Kall frånluft",
+                       f"Luften från rummen är {exhaust} °C. Vid 10 °C stoppar pumpen kompressorn.")
+
+        # 7. Eltillsats: loggas alltid, men notisen är valbar eftersom den går ofta när det är kallt
+        p = val("add_heat_power") or 0
+        await self.set("add_heat", p > 0, "info", "Eltillsatsen går", f"Effekt {p} kW.", push=self.cfg.notify_add_heat)

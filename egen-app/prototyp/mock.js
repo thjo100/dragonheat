@@ -23,6 +23,7 @@ const register = ([number, title, unit, writable, min, max]) => ({ number, title
 window.fetch = async (url, opt) => {
   const u = new URL(url, 'http://x'), p = u.pathname, q = k => u.searchParams.get(k), n = +p.split('/').pop();
   if (p === '/api/status') return json({ ...status, updated: status.online ? now() : now() - 600 });
+  if (p === '/api/guide') return json(D.guide);
   if (p === '/api/energy') { const days = D.energy.days.slice(-q('days')); return json({ ...D.energy, days, period: period(days) }); }
   if (p.startsWith('/api/energy/')) return json(D.energy.days.find(d => p.endsWith(d.date)));
   if (p === '/api/history') return json(Object.fromEntries(q('keys').split(',').filter(k => D.history[k]).map(k => [k, D.history[k].filter(x => x[0] >= D.snap - q('hours') * 3600).map(x => [x[0] + off, x[1]])])));
@@ -44,11 +45,13 @@ const alert = (code, level, title, message) => ({ code, level, title, message, s
 const still = s => { s.compressor.on = false; s.compressor.state_minutes = 41; s.values.compressor_freq.value = 0; s.values.compressor_power.value = 0; s.live = null; };
 const SCENES = {
   normal: () => {},
-  cold: s => { const g = s.garage.sensors; g.garage_air.value = 4.2; g.garage_supply.value = 7.1; g.garage_return.value = 6.8; s.garage.heat_reaches_floor = false; s.garage.lowest_24h = 4.1;
+  filter: s => { s.values.airflow.value = 84; s.filter_drop = 50; s.health.airflow = { state: 'bad', note: 'Under Nibes lägsta gräns' };
+    s.alerts = [alert('airflow_low', 'warning', 'För lite luft genom pumpen', 'Luftflödet är 84 m³/h. Titta på filtret, ventilerna och fläkten.')]; },
+  cold: s => { const g = s.garage.sensors; g.garage_air.value = 4.2; g.garage_supply.value = 7.1; g.garage_return.value = 6.8; s.garage.heat_reaches_floor = false; s.garage.lowest_24h = 4.1; s.health.garage_air = { state: 'bad', note: 'Frysrisk' };
     s.alerts = [alert('garage_freeze', 'critical', 'Frysrisk i garaget', 'Luften vid porten är 4,2 °C och har varit för kall i minst 30 minuter. Framledningen till golvet är inte heller varm. Kontrollera shunten, cirkulationspumpen och värmepumpen.')]; },
-  start: s => { still(s); s.reason = 'Okänd, kontrollera pumpen'; s.values.degree_minutes.value = -520; s.values.power_now.value = 0.1;
+  start: s => { still(s); s.reason = 'Okänd, kontrollera pumpen'; s.values.degree_minutes.value = -520; s.health.degree_minutes = { state: 'watch', note: 'Elpatronen får hjälpa till' }; s.values.power_now.value = 0.1;
     s.alerts = [alert('compressor_idle', 'critical', 'Kompressorn står still trots värmebehov', 'Gradminuter -520. Den har inte gått på 41 min. Kan vara en löst säkring eller ett larm.')]; },
-  dead: s => { s.online = false; s.error = 'Kan inte ansluta till pumpen';
+  dead: s => { s.online = false; s.health = {}; s.error = 'Kan inte ansluta till pumpen';
     s.alerts = [alert('comm_lost', 'critical', 'Värmepumpen svarar inte', 'Kontrollera säkringarna (alla tre faserna) och att pumpen har ström.')]; },
 };
 document.getElementById('scene').onchange = e => { status = JSON.parse(normal); SCENES[e.target.value](status); document.dispatchEvent(new Event('visibilitychange')); };

@@ -7,14 +7,14 @@ import logging
 import os
 import time
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import __version__
+from . import __version__, guide
 from .airflow import daily_ratio, drop_percent
 from .alerts import DEFROST_ALARM, AlertEngine, Notifier
 from .config import load_config
@@ -209,6 +209,20 @@ async def filter_checker() -> None:
         await asyncio.sleep(6 * 3600)
 
 
+async def day_checker() -> None:
+    """Bedömer gårdagen. Körs ofta, men samma dygn ger bara en notis."""
+    judged = None
+    while True:
+        yesterday = date.today() - timedelta(days=1)
+        try:
+            if yesterday != judged and time.localtime().tm_hour >= 7:  # inga sammanfattningar mitt i natten
+                await engine.day_result(energy.day(yesterday))
+                judged = yesterday
+        except Exception:
+            log.exception("Dygnskontrollen misslyckades")
+        await asyncio.sleep(600)
+
+
 async def garage_poller() -> None:
     """Egen slinga, så att fryslarmet fungerar även när pumpen inte svarar."""
     while garage.enabled:
@@ -223,7 +237,8 @@ async def garage_poller() -> None:
 async def lifespan(_app: FastAPI):
     log.info("Version %s %s", __version__, COMMIT)
     store.note_version(__version__)
-    tasks = [asyncio.create_task(poller()), asyncio.create_task(garage_poller()), asyncio.create_task(filter_checker())]
+    tasks = [asyncio.create_task(poller()), asyncio.create_task(garage_poller()), asyncio.create_task(filter_checker()),
+             asyncio.create_task(day_checker())]
     yield
     for task in tasks:
         task.cancel()
@@ -256,6 +271,7 @@ async def status():
         **state,
         "version": __version__,
         "commit": COMMIT,
+        "health": guide.health(cfg, state["values"], energy.day(date.today()), garage.current("garage_air")) if state["online"] else {},
         "alerts": [a.__dict__ for a in engine.active.values()],
         "compressor": comp.summary(),
         "garage": {**garage.summary(), "lowest_24h": store.lowest("garage_air")} if garage.enabled else None,
@@ -266,6 +282,11 @@ async def status():
         ],
         "poll_seconds": cfg.poll_seconds,
     }
+
+
+@app.get("/api/guide")
+async def guide_texts():
+    return guide.build(cfg, state["values"])
 
 
 @app.get("/api/history")

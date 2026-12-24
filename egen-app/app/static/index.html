@@ -15,7 +15,7 @@
     --top: light-dark(#7a2412, #3d150c); --top-ink: #fff; --top-muted: #f0cfc4;
     --heat: light-dark(#c8431a, #e05a30); --water: light-dark(#2a7fc0, #4a98da); --add: light-dark(#b58100, #b98e10);
     --rest: light-dark(#a3958f, #75665f);
-    --ok: light-dark(#1f7a45, #56bd82); --bad: light-dark(#b3261e, #ff8a7d); --accent: light-dark(#7a2412, #f0a58d); --on-accent: light-dark(#fff, #2a0f08); }
+    --ok: light-dark(#1f7a45, #56bd82); --bad: light-dark(#b3261e, #ff8a7d); --warn: light-dark(#8a5a00, #e9b949); --accent: light-dark(#7a2412, #f0a58d); --on-accent: light-dark(#fff, #2a0f08); }
   :root[data-theme=light] { color-scheme: light; } :root[data-theme=dark] { color-scheme: dark; }
   * { box-sizing: border-box; min-width: 0; }
   body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); overflow-x: clip; }
@@ -59,6 +59,18 @@
   .facts .v { font-size: 25px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.2; }
   .facts .u { font-size: 15px; color: var(--muted); font-weight: 500; margin-left: 3px; }
 
+  .facts > div.tap { position: relative; } .facts > div.tap:hover { border-top-color: var(--accent); }
+  .why { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+  .tap .why::after { content: ""; position: absolute; inset: 0; } .tap .why:focus-visible { outline: none; } .tap:focus-within:has(:focus-visible) { outline: 3px solid var(--water); outline-offset: 4px; border-radius: 4px; }
+  .tap dt .why { text-decoration: underline dotted; text-underline-offset: 4px; }
+  .st { font-size: 14px; font-weight: 600; } .st.ok { color: var(--ok); } .st.watch { color: var(--warn); } .st.bad { color: var(--bad); }
+  .st::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: currentColor; margin-right: 6px; }
+  .st.watch::before { border-radius: 1px; transform: rotate(45deg); } .st.bad::before { border-radius: 1px; }
+  .item { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; width: 100%; min-height: 48px; padding: 12px 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .item b { display: block; } .item > span:last-child { flex: none; text-align: right; }
+  #help { max-width: 520px; max-height: 88vh; overflow-y: auto; padding-bottom: 0; } #help h2 { margin: 0 0 4px; } #help h3 { margin: 18px 0 2px; } #help p { margin: 0; }
+  #help ol, .alert ol { margin: 4px 0 0; padding-left: 22px; } #help .close { position: sticky; bottom: 0; margin-top: 20px; width: 100%; box-shadow: 0 0 0 16px var(--bg); margin-bottom: 16px; bottom: 16px; }
+
   .legend { display: flex; gap: 6px 16px; flex-wrap: wrap; font-size: 14px; color: var(--muted); margin: 8px 0; }
   .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
   .bars { display: flex; align-items: flex-end; gap: 2px; height: 200px; border-bottom: 1px solid var(--line); }
@@ -93,6 +105,7 @@
   <header><h1>Värmepumpen <span id="version"></span></h1><small id="updated" role="status">Ansluter…</small></header>
   <nav id="tabs" role="tablist">
     <button role="tab" data-tab="overview" aria-selected="true">Idag</button>
+    <button role="tab" data-tab="guide" aria-selected="false">Förklaringar</button>
     <button role="tab" data-tab="energy" aria-selected="false">El och COP</button>
     <button role="tab" data-tab="charts" aria-selected="false">Grafer</button>
     <button role="tab" data-tab="settings" aria-selected="false">Styrning</button>
@@ -106,11 +119,21 @@
     <div id="alerts"></div>
     <div id="cop"></div>
     <div id="garageBox" class="hidden"><h2>Garaget</h2><dl class="facts" id="garage"></dl><p class="sub" id="garageNote" style="margin-top:10px"></p></div>
-    <h2>Just nu</h2><dl class="facts" id="now"></dl>
+    <h2>Just nu</h2><p class="sub">Tryck på ett understruket värde för att se vad det betyder och vad du kan göra.</p><dl class="facts" id="now"></dl>
     <h2>Kompressorn</h2><dl class="facts" id="comp"></dl>
     <h2>Temperaturer</h2><dl class="facts" id="temps"></dl>
     <h2>Luft och köldmedium</h2><dl class="facts" id="air"></dl>
     <h2>Räknare sedan installationen</h2><dl class="facts" id="totals"></dl>
+  </section>
+
+  <section id="guide" class="hidden">
+    <h2>Vad värdena betyder</h2>
+    <p>Tryck på en rad för att se vad som är normalt och vad du kan göra.</p>
+    <div id="guideList"></div>
+    <h2>När mobilen säger till</h2>
+    <div id="noticeList"></div>
+    <h2>Det här ser inte appen</h2>
+    <div id="byHand"></div>
   </section>
 
   <section id="energy" class="hidden">
@@ -155,6 +178,7 @@
     <p class="sub">Listan gäller hela S735-modellen. Register för tillbehör du inte har svarar med fel eller saknat värde.</p>
   </section>
 </main>
+<dialog id="help" aria-labelledby="helpName"><div id="helpBody"></div><button class="act close" id="helpClose">Stäng</button></dialog>
 <div class="toast hidden" id="toast" role="status"></div>
 <dialog id="dlg"><form method="dialog">
   <p id="dlgText"></p><input id="dlgInput" aria-label="Värde" style="width:100%;margin-bottom:12px">
@@ -178,9 +202,15 @@ const val = k => S?.values?.[k]?.value;
 let toastT;
 const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 6000); };
 
-// [rubrik, värde, enhet, förklaring, decimaler]. Rader utan värde visas inte.
-const facts = (el, rows) => { $(el).innerHTML = rows.filter(r => has(r[1])).map(([l, v, u, s, d]) =>
-  `<div><dt>${l}</dt><dd><span class="v">${fmt(v, d ?? 1)}</span><span class="u">${u || ''}</span>${s ? `<div class="sub">${s}</div>` : ''}</dd></div>`).join('') || '<div class="muted">Inga värden än.</div>'; };
+// Bedömning och förklaring av ett värde. Texterna kommer från /api/guide.
+const STATES = { ok: 'Normalt', watch: 'Håll koll', bad: 'Åtgärda' };
+let G = null;
+const status = (k, long) => { const h = S?.health?.[k]; return h ? `<span class="st ${h.state}">${long || h.state === 'ok' ? STATES[h.state] : esc(h.note)}</span>` : ''; };
+const known = k => G?.entries.find(e => e.key === k);
+
+// [rubrik, värde, enhet, förklaring, decimaler, nyckel till förklaringen]. Rader utan värde visas inte.
+const facts = (el, rows) => { $(el).innerHTML = rows.filter(r => has(r[1])).map(([l, v, u, s, d, k]) =>
+  `<div${known(k) ? ' class="tap"' : ''}><dt>${known(k) ? `<button class="why" data-why="${k}">${l}</button>` : l}</dt><dd><span class="v">${fmt(v, d ?? 1)}</span><span class="u">${u || ''}</span><div>${status(k)}</div>${s ? `<div class="sub">${s}</div>` : ''}</dd></div>`).join('') || '<div class="muted">Inga värden än.</div>'; };
 
 // ---------- idag ----------
 const PARTS = [['heat_in', 'heat', 'Värme'], ['hw_in', 'water', 'Varmvatten'], ['add', 'add', 'Elpatron'], ['unsplit', 'rest', 'Ej uppdelat']];
@@ -189,10 +219,40 @@ const legend = parts => `<div class="legend">${parts.map(p => `<span><i class="$
 function copPicture(d, title) {
   const inn = d.heat_in + d.hw_in, out = d.heat_out + d.hw_out, max = Math.max(inn, out, .01);
   const bar = parts => `<div class="hbar">${parts.filter(p => p[0] > 0).map(p => `<i class="${p[1]}" style="width:${p[0] / max * 100}%"></i>`).join('')}</div>`;
-  return `<div class="cop"><div><div class="num">${fix(d.cop, 1)}</div><b>COP ${title}</b></div>
+  return `<div class="cop"><div><div class="num">${fix(d.cop, 1)}</div><b>${known('cop') ? `<button class="why" data-why="cop" style="text-decoration:underline dotted;text-underline-offset:4px">COP ${title}</button>` : `COP ${title}`}</b>${title === 'igår' ? '' : `<div>${status('cop')}</div>`}</div>
     <div class="flow"><div><div class="lab"><span>El till värmepumpen</span><b>${fix(inn, 1)} kWh</b></div>${bar([[d.heat_in, 'heat'], [d.hw_in, 'water']])}</div>
     <div><div class="lab"><span>Värme till huset och varmvattnet</span><b>${fix(out, 1)} kWh</b></div>${bar([[d.heat_out, 'heat'], [d.hw_out, 'water']])}</div>
     ${legend(PARTS.slice(0, 2))}${d.add >= .05 ? `<div class="sub">Elpatronen gav ${fix(d.add, 1)} kWh till. Med den är COP ${fix(d.cop_system, 1)}.</div>` : ''}</div></div>`;
+}
+
+const steps = list => list?.length ? `<ol>${list.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : '';
+
+// ---------- förklaringar ----------
+const SOURCE = { nibe: 'Normalvärdet bygger på Nibes handbok eller produktblad.', forum: 'Normalvärdet bygger på vad andra användare med Nibes frånluftspumpar rapporterar.', egen: 'Normalvärdet är en bedömning för ditt hus, inte en gräns från Nibe.' };
+const LEVELS = [['critical', 'Direkt, även på natten', 'Högsta prioritet. Gå och titta.'], ['warning', 'Snart', 'Behöver åtgärdas, men det är inte akut.'], ['info', 'Bra att veta', 'Vanlig notis utan påminnelser.']];
+function why(k) {
+  const e = known(k); if (!e) return;
+  const part = (title, text) => text ? `<h3>${title}</h3><p>${esc(text)}</p>` : '', h = S?.health?.[k];
+  const set = S?.settings.find(s => s.key === (e.setting || k));
+  $('#helpBody').innerHTML = `<h2 id="helpName">${esc(e.name)}</h2>${h ? `<div>${status(k, true)}${h.note ? `<span class="sub">. ${esc(h.note)}</span>` : ''}</div>` : ''}
+    ${part('Vad är det?', e.what)}${part('Vad är normalt?', e.normal)}<p class="sub">${SOURCE[e.source]}</p>
+    ${part('Vill du öka?', e.more)}${part('Vill du minska?', e.less)}${e.fix.length ? `<h3>Om något inte stämmer</h3>${steps(e.fix)}` : ''}
+    ${set ? `<p style="margin-top:16px"><button class="act ghost" id="toSet">Ändra ${esc(set.label)}</button></p>` : ''}`;
+  if (set) $('#toSet').onclick = () => { $('#help').close(); show('settings'); $('#set_' + set.number)?.scrollIntoView({ block: 'center' }); };
+  $('#help').showModal(); $('#help').scrollTop = 0;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-why]'); if (b) why(b.dataset.why); });
+$('#helpClose').onclick = () => $('#help').close();
+$('#help').onclick = e => { if (e.target === e.currentTarget) e.currentTarget.close(); };
+
+function renderGuide() {
+  if (!G) return;
+  const groups = [...new Set(G.entries.map(e => e.group))];
+  $('#guideList').innerHTML = groups.map(g => `<h3 style="margin-top:24px">${esc(g)}</h3>${G.entries.filter(e => e.group === g).map(e =>
+    `<button class="item" data-why="${e.key}"><span><b>${esc(e.name)}</b><span class="sub">${esc(e.what.split('. ')[0].replace(/\.$/, ''))}</span></span><span>${status(e.key, true)}</span></button>`).join('')}`).join('');
+  $('#noticeList').innerHTML = LEVELS.map(([level, title, text]) => `<h3 style="margin-top:24px">${title}</h3><p class="sub">${text}</p>${G.notices.filter(n => n.level === level).map(n =>
+    `<details style="margin:0"><summary>${esc(n.title)}</summary><p>${esc(n.when)}</p><b>Gör så här</b>${steps(n.do).replace('<ol>', '<ol style="margin:0 0 14px;padding-left:22px">')}</details>`).join('')}`).join('');
+  $('#byHand').innerHTML = `<table><tbody>${G.by_hand.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join('')}</tbody></table>`;
 }
 
 function renderToday() {
@@ -204,7 +264,7 @@ function renderToday() {
   $('#stateSub').textContent = !online ? (S.error || '') : on ? `Igång i ${span(S.compressor.state_minutes)}${S.full_speed ? ', går för fullt' : ''}${add ? ', elpatronen hjälper till med ' + fmt(val('add_heat_power')) + ' kW' : ''}` : `${S.reason}. Avstängd i ${span(S.compressor?.state_minutes)}`;
   $('#version').textContent = S.version ? 'v' + S.version : ''; $('#version').title = S.commit ? 'Kod: ' + S.commit : '';
   $('#updated').textContent = S.updated ? 'Uppdaterad ' + new Date(S.updated * 1000).toLocaleTimeString('sv-SE') : 'Ingen data än';
-  $('#alerts').innerHTML = S.alerts.map(a => `<div class="alert ${esc(a.level)}"><b>${esc(a.title)}</b><div>${esc(a.message)}</div><div class="sub">Sedan ${new Date(a.since * 1000).toLocaleString('sv-SE')}</div></div>`).join('');
+  $('#alerts').innerHTML = S.alerts.map(a => `<div class="alert ${esc(a.level)}"><b>${esc(a.title)}</b><div>${esc(a.message)}</div>${steps(G?.notices.find(n => n.code === a.code)?.do)}<div class="sub">Sedan ${new Date(a.since * 1000).toLocaleString('sv-SE')}</div></div>`).join('');
 
   const days = E?.days || [], today = days.find(d => d.date === localDay()), i = days.indexOf(today), prev = i > 0 ? days[i - 1] : null;
   const shown = has(today?.cop) ? [today, 'hittills idag'] : has(prev?.cop) ? [prev, 'igår'] : null;
@@ -214,31 +274,31 @@ function renderToday() {
     ['El idag', today?.total, 'kWh', prev ? `Igår ${fix(prev.total, 1)} kWh hela dygnet` : ''],
     ['varav elpatron', today?.add, 'kWh', prev ? `Igår ${fix(prev.add, 1)} kWh` : ''],
     ['Kostnad idag', today?.cost, 'kr', '', 0],
-    ['Effekt', val('power_now'), 'kW', `Kompressorn ${fmt(val('compressor_power'), 0)} W`, 2],
-    ['Elpatron', val('add_heat_power'), 'kW', `Högst ${fmt(val('max_add_heat'))} kW`, 2],
+    ['Effekt', val('power_now'), 'kW', `Kompressorn ${fmt(val('compressor_power'), 0)} W`, 2, 'power_now'],
+    ['Elpatron', val('add_heat_power'), 'kW', `Högst ${fmt(val('max_add_heat'))} kW`, 2, 'add_heat_power'],
     ['COP just nu', S.live?.cop, '', `Uppskattat, cirka ${fmt(S.live?.heat_kw)} kW värme`],
-    ['Gradminuter', val('degree_minutes'), '', `Elpatronen startar när underskottet blir för stort`, 0],
+    ['Gradminuter', val('degree_minutes'), '', `Elpatronen startar när underskottet blir för stort`, 0, 'degree_minutes'],
   ]);
   renderGarage();
   const c = S.compressor || {};
   facts('#comp', [
-    ['Frekvens', val('compressor_freq'), 'Hz', has(val('compressor_max')) ? `Högst ${fmt(val('compressor_max'), 0)} Hz just nu` : '', 0],
-    ['Drifttid idag', today?.comp_h ?? c.runtime_today_h, 'h', `${today?.starts ?? c.starts_today ?? 0} starter`],
+    ['Frekvens', val('compressor_freq'), 'Hz', has(val('compressor_max')) ? `Högst ${fmt(val('compressor_max'), 0)} Hz just nu` : '', 0, 'compressor_freq'],
+    ['Drifttid idag', today?.comp_h ?? c.runtime_today_h, 'h', `${today?.starts ?? c.starts_today ?? 0} starter`, 1, 'starts'],
     ['Förra stoppet', c.last_off_minutes, 'min', c.last_stop_reason ? 'Orsak: ' + esc(c.last_stop_reason) : '', 0],
     ['Förra driftperioden', c.last_on_minutes, 'min', '', 0],
-    ['Avfrostning idag', today?.defrost_min, 'min', `${today?.defrosts ?? 0} gånger`, 0],
+    ['Avfrostning idag', today?.defrost_min, 'min', `${today?.defrosts ?? 0} gånger`, 0, 'defrost'],
   ]);
   facts('#temps', [
-    ['Ute', val('outdoor'), '°C', `Medel ${fmt(val('outdoor_avg'))} °C`], ['Framledning', val('supply'), '°C', `Pumpen siktar på ${fmt(val('calc_supply'))} °C`],
-    ['Retur', val('return'), '°C'], ['Rum', val('room'), '°C'], ['Varmvatten, topp', val('hw_top'), '°C'], ['Varmvatten, laddning', val('hw_charge'), '°C'],
+    ['Ute', val('outdoor'), '°C', `Medel ${fmt(val('outdoor_avg'))} °C`, 1, 'outdoor'], ['Framledning', val('supply'), '°C', `Pumpen siktar på ${fmt(val('calc_supply'))} °C`, 1, 'supply'],
+    ['Retur', val('return'), '°C', '', 1, 'return'], ['Rum', val('room'), '°C'], ['Varmvatten, topp', val('hw_top'), '°C', '', 1, 'hw_top'], ['Varmvatten, laddning', val('hw_charge'), '°C'],
     ['Framledning system 2', val('supply_sys2'), '°C'], ['Retur system 2', val('return_sys2'), '°C'],
   ]);
   facts('#air', [
-    ['Frånluft från rummen', val('exhaust_air'), '°C'], ['Avluft ut ur huset', val('extract_air'), '°C', 'Kallare avluft = mer värme återvunnen'],
-    ['Luftflöde', val('airflow'), 'm³/h', has(S.filter_drop) ? `${S.filter_drop} % lägre än som bäst` : '', 0], ['Fläkt', val('exhaust_fan'), '%', '', 0],
-    ['Flöde i värmesystemet', val('flow'), 'l/min'], ['Cirkulationspump', val('gp1_speed'), '%', '', 0],
+    ['Frånluft från rummen', val('exhaust_air'), '°C', '', 1, 'exhaust_air'], ['Avluft ut ur huset', val('extract_air'), '°C', 'Kallare avluft = mer värme återvunnen', 1, 'extract_air'],
+    ['Luftflöde', val('airflow'), 'm³/h', has(S.filter_drop) ? `${S.filter_drop} % lägre än som bäst` : '', 0, 'airflow'], ['Fläkt', val('exhaust_fan'), '%', '', 0, 'exhaust_fan'],
+    ['Flöde i värmesystemet', val('flow'), 'l/min', '', 1, 'flow'], ['Cirkulationspump', val('gp1_speed'), '%', '', 0],
     ['Förångare', val('evaporator'), '°C'], ['Förångning / kondensering', has(val('low_press_dew')) ? `${fmt(val('low_press_dew'))} / ${fmt(val('high_press_dew'))}` : null, '°C'],
-    ['Hetgas', val('discharge'), '°C'], ['Inverter', val('inverter_temp'), '°C'],
+    ['Hetgas', val('discharge'), '°C', '', 1, 'discharge'], ['Inverter', val('inverter_temp'), '°C'],
   ]);
   const h = val('runtime_compressor'), st = val('compressor_starts');
   facts('#totals', [
@@ -251,8 +311,8 @@ function renderToday() {
 
 function renderGarage() {
   const g = S.garage; $('#garageBox').classList.toggle('hidden', !g); if (!g) return;
-  const row = (k, label, note) => { const s = g.sensors[k]; if (!s) return [label]; return has(s.value) ? [label, s.value, '°C', note] : [label, 'Svarar inte', '', s.seen ? `Senast ${fmt(s.last)} °C, ${new Date(s.seen * 1000).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Har inte svarat än']; };
-  facts('#garage', [row('garage_air', 'Luften vid porten', has(g.lowest_24h) ? `Lägst senaste dygnet ${fmt(g.lowest_24h)} °C` : ''),
+  const row = (k, label, note, why) => { const s = g.sensors[k]; if (!s) return [label]; return has(s.value) ? [label, s.value, '°C', note, 1, why] : [label, 'Svarar inte', '', s.seen ? `Senast ${fmt(s.last)} °C, ${new Date(s.seen * 1000).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Har inte svarat än']; };
+  facts('#garage', [row('garage_air', 'Luften vid porten', has(g.lowest_24h) ? `Lägst senaste dygnet ${fmt(g.lowest_24h)} °C` : '', 'garage_air'),
     row('garage_supply', 'Golvvärme, framledning', g.heat_reaches_floor === true ? 'Värmen når fram' : g.heat_reaches_floor === false ? 'Ingen tydlig värme just nu' : ''), row('garage_return', 'Golvvärme, retur')]);
   $('#garageNote').textContent = g.sensors.garage_air ? `Varning under ${fmt(g.warn_c)} °C och frysrisk under ${fmt(g.critical_c)} °C, när det har varat i ${fmt(g.delay_minutes)} minuter.` : 'Inget fryslarm, eftersom givaren vid porten inte är inlagd.';
 }
@@ -375,7 +435,7 @@ function buildSettings() {
     const cur = val(s.key), id = 'set_' + s.number;
     const input = s.options ? `<select id="${id}">${Object.entries(s.options).map(([k, l]) => `<option value="${k}" ${String(cur) === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`
       : `<input id="${id}" type="number" step="${s.step || 1}" ${has(s.min) ? `min="${s.min}" max="${s.max}"` : ''} value="${cur}" style="width:100px">`;
-    return `<div class="setting"><div><label for="${id}">${s.label}</label><div class="sub">Nu: ${s.options ? s.options[cur] ?? cur : fmt(cur) + (UNIT[s.unit] ?? (s.unit && ' ' + esc(s.unit)))}${!s.options && has(s.min) ? `, tillåtet ${fmt(s.min)} till ${fmt(s.max)}` : ''}</div></div>
+    return `<div class="setting"><div><label for="${id}">${s.label}</label> ${known(s.key) ? `<button class="why sub" data-why="${s.key}" aria-label="Vad är ${esc(s.label)}?" style="text-decoration:underline;padding:4px 6px">Vad är det?</button>` : ''}<div class="sub">Nu: ${s.options ? s.options[cur] ?? cur : fmt(cur) + (UNIT[s.unit] ?? (s.unit && ' ' + esc(s.unit)))}${!s.options && has(s.min) ? `, tillåtet ${fmt(s.min)} till ${fmt(s.max)}` : ''}</div></div>
       <div class="row">${input}<button class="act" data-n="${s.number}" data-l="${esc(s.label)}">Spara</button></div></div>`;
   }).join('');
 }
@@ -432,18 +492,20 @@ $('#regRows').onclick = async e => {
 };
 
 // ---------- flikar och uppdatering ----------
-const LOAD = { energy: loadEnergy, charts: loadCharts, events: loadEvents, all: searchRegs, settings: () => S && buildSettings() };
+const LOAD = { guide: renderGuide, energy: loadEnergy, charts: loadCharts, events: loadEvents, all: searchRegs, settings: () => S && buildSettings() };
 const guard = p => Promise.resolve(p).catch(() => toast('Appen nås inte'));
 $('#tabs').onclick = e => {
-  const b = e.target.closest('button'); if (!b) return;
-  document.querySelectorAll('#tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
-  document.querySelectorAll('main > section').forEach(s => s.classList.toggle('hidden', s.id !== b.dataset.tab));
-  guard(LOAD[b.dataset.tab]?.());
+  const b = e.target.closest('button'); if (b) show(b.dataset.tab);
 };
+function show(tab) {
+  document.querySelectorAll('#tabs button').forEach(x => { x.setAttribute('aria-selected', x.dataset.tab === tab); if (x.dataset.tab === tab) x.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+  document.querySelectorAll('main > section').forEach(s => s.classList.toggle('hidden', s.id !== tab));
+  guard(LOAD[tab]?.());
+}
 async function refresh() {
   try {
     const [s, e] = await Promise.all([api('/api/status'), api('/api/energy?days=' + $('#days').value)]);
-    S = s; E = e; renderToday();
+    S = s; E = e; G ??= await api('/api/guide').catch(() => null); renderToday();
     $('#writeOff').classList.toggle('hidden', S.write_enabled); $('#writeOn').classList.toggle('hidden', !S.write_enabled);
   } catch { $('#updated').textContent = 'Appen nås inte'; $('#dot').className = 'dot bad'; }
 }

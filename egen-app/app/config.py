@@ -24,7 +24,14 @@ class Config:
     supply_min_c: float = 18.0
     return_min_c: float = 15.0
     hot_water_min_c: float = 35.0
-    notify_add_heat: bool = True
+    notify_add_heat: bool = False
+    dm_deep: float = -1000
+    dm_deep_hours: float = 3
+    airflow_min: float = 90
+    exhaust_min_c: float = 15.0
+    add_mild_kwh: float = 5
+    starts_per_day: int = 30
+    defrosts_per_day: int = 30
     repeat_minutes: int = 120
     filter_drop_percent: float = 15
     price_per_kwh: float = 0.0

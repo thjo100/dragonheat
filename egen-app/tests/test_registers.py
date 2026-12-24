@@ -42,3 +42,14 @@ def test_home_assistant_entities_exist():
     used = set(re.findall(r"\b(?:sensor|binary_sensor|number|select|switch)\.\w+_\d{5}\b", text))
     assert len(used) > 20
     assert used - known == set()
+
+
+def test_electric_heater_is_limited_to_what_the_pump_has():
+    assert REGS[DASHBOARD["max_add_heat"]].to_dict()["max"] == 9
+
+
+def test_settings_have_a_group_and_possible_warnings():
+    for s in SETTINGS:
+        assert s["group"]
+        for w in s.get("warn", []):
+            assert w["text"] and set(w) & {"is", "above", "below", "jump"}, s["key"]

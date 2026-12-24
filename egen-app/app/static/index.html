@@ -93,9 +93,25 @@
   input[type=checkbox] { min-height: 0; width: 20px; height: 20px; vertical-align: -4px; }
   button.act { background: var(--accent); color: var(--on-accent); border-color: var(--accent); cursor: pointer; }
   button.ghost, a.act { background: transparent; color: var(--accent); text-decoration: none; display: inline-flex; align-items: center; }
-  .setting { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-  .toast { position: fixed; bottom: 16px; left: 16px; right: 16px; margin: auto; max-width: 480px; background: var(--ink); color: var(--bg); padding: 12px 16px; border-radius: 10px; }
+  .set { align-items: center; min-height: 52px; } .set b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .set > span:last-child::after { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 3px 1px 10px; border: solid var(--muted); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .two .act { justify-content: center; text-align: center; }
+  #edit { padding: 0; max-width: 460px; max-height: 88vh; max-height: 88dvh; overflow-y: auto; }
+  #edit form { display: grid; gap: 14px; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); } #edit h2, #edit p { margin: 0; } #edit [hidden] { display: none; } #edit h2:focus { outline: none; }
+  #edit details { margin: 0; } #edit details p { margin-bottom: 10px; }
+  #edit .two { position: sticky; bottom: 0; margin: 0 -20px calc(-20px - env(safe-area-inset-bottom)); padding: 6px 20px calc(20px + env(safe-area-inset-bottom)); background: var(--bg); }
+  .stepper { display: grid; grid-template-columns: 56px 1fr 56px; gap: 10px; align-items: center; }
+  .stepper button { min-height: 56px; padding: 0; font-size: 28px; line-height: 1; touch-action: manipulation; justify-content: center; }
+  .stepper div { display: flex; justify-content: center; align-items: baseline; gap: 6px; }
+  .stepper input { width: 4.2em; min-height: 56px; padding: 0; text-align: center; font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .choice { display: flex; align-items: center; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .choice input { min-height: 0; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); } .choice .sub { margin-left: auto; }
+  .note { background: light-dark(#fbeecb, #41310a); border-radius: 10px; padding: 10px 12px; } .note.bad { background: light-dark(#fbe3e0, #4a1712); }
+  button:disabled { opacity: .45; cursor: default; }
+  @media (max-width: 640px) { #edit { width: 100%; max-width: none; margin: auto 0 0; border-width: 1px 0 0; border-radius: 18px 18px 0 0; } }
+  .toast { display: flex; justify-content: space-between; align-items: center; gap: 12px; position: fixed; bottom: 16px; left: 16px; right: 16px; margin: auto; max-width: 480px; background: var(--ink); color: var(--bg); padding: 12px 16px; border-radius: 10px; }
   dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--ink); max-width: 380px; width: 90%; }
+  .toast button { border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; min-height: 44px; padding: 0 8px; margin-block: -10px; cursor: pointer; }
   dialog::backdrop { background: #0008; }
  
 </style>
@@ -157,15 +173,11 @@
   </section>
 
   <section id="settings" class="hidden">
-    <div class="panel" style="margin-bottom:20px"><h3>Pumpen måste tillåta ändringar</h3>
-      <p style="margin:0">Så länge <b>Endast läsning av Modbus</b> är på i pumpens meny 7.5.9 säger pumpen nej till allt du ändrar här. Övervakning, COP och larm fungerar ändå.</p></div>
-    <p id="writeOff">Ändringar från appen är avstängda. Sätt <code>write_password</code> i config.toml för att slå på dem.</p>
-    <div id="writeOn" class="hidden">
-      <div class="row"><label for="pw">Lösenord för ändringar</label><input type="password" id="pw" autocomplete="current-password" style="flex:1;min-width:160px"></div>
-      <h2>Inställningar</h2><div id="settingList"></div>
-      <h2>Snabbval</h2>
-      <div class="row"><button class="act" id="boost">Mer varmvatten</button><button class="act ghost" id="resetAlarm">Återställ larm</button></div>
-    </div>
+    <p id="writeOff" class="panel hidden">Här ser du inställningarna, men du kan inte ändra dem. Sätt <code>write_password</code> i config.toml för att slå på ändringar.</p>
+    <div id="writeOn" class="two hidden"><button class="act ghost" id="boost">Mer varmvatten</button><button class="act ghost" id="resetAlarm">Återställ larm</button></div>
+    <div id="settingList"></div>
+    <details><summary>Säger pumpen nej till ändringar?</summary>
+      <p>Stäng av <b>Endast läsning av Modbus</b> i pumpens meny 7.5.9. Övervakning, COP och larm fungerar även när den är på.</p></details>
   </section>
 
   <section id="events" class="hidden"><h2>Händelser</h2><table><thead><tr><th>Tid</th><th>Händelse</th></tr></thead><tbody id="eventRows"></tbody></table></section>
@@ -180,10 +192,7 @@
 </main>
 <dialog id="help" aria-labelledby="helpName"><div id="helpBody"></div><button class="act close" id="helpClose">Stäng</button></dialog>
 <div class="toast hidden" id="toast" role="status"></div>
-<dialog id="dlg"><form method="dialog">
-  <p id="dlgText"></p><input id="dlgInput" aria-label="Värde" style="width:100%;margin-bottom:12px">
-  <div class="row" style="justify-content:flex-end"><button class="act ghost" value="cancel">Avbryt</button><button class="act" value="ok">OK</button></div>
-</form></dialog>
+<dialog id="edit" aria-labelledby="editName"><form id="editForm"></form></dialog>
 
 <script>
 {
@@ -200,7 +209,7 @@ let S = null, E = null, picked = null;
 const val = k => S?.values?.[k]?.value;
 
 let toastT;
-const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 6000); };
+const toast = (m, button, action) => { const t = $('#toast'); t.innerHTML = `<span>${esc(m)}</span>${button ? `<button>${button}</button>` : ''}`; if (button) t.querySelector('button').onclick = () => { t.classList.add('hidden'); action(); }; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), button ? 10000 : 6000); };
 
 // Bedömning och förklaring av ett värde. Texterna kommer från /api/guide.
 const STATES = { ok: 'Normalt', watch: 'Håll koll', bad: 'Åtgärda' };
@@ -233,12 +242,12 @@ const LEVELS = [['critical', 'Direkt, även på natten', 'Högsta prioritet. Gå
 function why(k) {
   const e = known(k); if (!e) return;
   const part = (title, text) => text ? `<h3>${title}</h3><p>${esc(text)}</p>` : '', h = S?.health?.[k];
-  const set = S?.settings.find(s => s.key === (e.setting || k));
+  const set = S?.write_enabled && S.settings.find(s => s.key === (e.setting || k) && has(val(s.key)));
   $('#helpBody').innerHTML = `<h2 id="helpName">${esc(e.name)}</h2>${h ? `<div>${status(k, true)}${h.note ? `<span class="sub">. ${esc(h.note)}</span>` : ''}</div>` : ''}
     ${part('Vad är det?', e.what)}${part('Vad är normalt?', e.normal)}<p class="sub">${SOURCE[e.source]}</p>
     ${part('Vill du öka?', e.more)}${part('Vill du minska?', e.less)}${e.fix.length ? `<h3>Om något inte stämmer</h3>${steps(e.fix)}` : ''}
     ${set ? `<p style="margin-top:16px"><button class="act ghost" id="toSet">Ändra ${esc(set.label)}</button></p>` : ''}`;
-  if (set) $('#toSet').onclick = () => { $('#help').close(); show('settings'); $('#set_' + set.number)?.scrollIntoView({ block: 'center' }); };
+  if (set) $('#toSet').onclick = () => { $('#help').close(); show('settings'); edit(set); };
   $('#help').showModal(); $('#help').scrollTop = 0;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-why]'); if (b) why(b.dataset.why); });
@@ -429,37 +438,85 @@ function lineChart(el, { unit, d, days, zero, series }) {
 }
 
 // ---------- styrning ----------
-const UNIT = { days: ' dagar' };
+const UNIT = { days: 'dagar' };
+const unit = s => UNIT[s.unit] ?? s.unit ?? '';
+const shown = (s, v) => !has(v) ? '–' : s.options ? s.options[v] ?? String(v) : `${s.key === 'heat_offset' && v > 0 ? '+' : ''}${fmt(v, 2)}${unit(s) ? ' ' + unit(s) : ''}`;
+let settingsHtml = '';
 function buildSettings() {
-  $('#settingList').innerHTML = S.settings.filter(s => has(val(s.key))).map(s => {
-    const cur = val(s.key), id = 'set_' + s.number;
-    const input = s.options ? `<select id="${id}">${Object.entries(s.options).map(([k, l]) => `<option value="${k}" ${String(cur) === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`
-      : `<input id="${id}" type="number" step="${s.step || 1}" ${has(s.min) ? `min="${s.min}" max="${s.max}"` : ''} value="${cur}" style="width:100px">`;
-    return `<div class="setting"><div><label for="${id}">${s.label}</label> ${known(s.key) ? `<button class="why sub" data-why="${s.key}" aria-label="Vad är ${esc(s.label)}?" style="text-decoration:underline;padding:4px 6px">Vad är det?</button>` : ''}<div class="sub">Nu: ${s.options ? s.options[cur] ?? cur : fmt(cur) + (UNIT[s.unit] ?? (s.unit && ' ' + esc(s.unit)))}${!s.options && has(s.min) ? `, tillåtet ${fmt(s.min)} till ${fmt(s.max)}` : ''}</div></div>
-      <div class="row">${input}<button class="act" data-n="${s.number}" data-l="${esc(s.label)}">Spara</button></div></div>`;
-  }).join('');
+  $('#writeOff').classList.toggle('hidden', S.write_enabled); $('#writeOn').classList.toggle('hidden', !S.write_enabled);
+  const list = S.settings.filter(s => has(val(s.key)) && !(s.key === 'periodic_hw_days' && val('periodic_hw') === 0));
+  const html = [...new Set(list.map(s => s.group))].map(g => `<h2 style="margin-bottom:4px">${esc(g)}</h2>${list.filter(s => s.group === g).map(s =>
+    `<button class="item set" data-set="${s.key}"><span>${esc(s.label)}</span><span><b style="display:inline">${esc(shown(s, val(s.key)))}</b></span></button>`).join('')}`).join('');
+  if (html !== settingsHtml) $('#settingList').innerHTML = settingsHtml = html; // rör inte listan i onödan, då tappas fokus
 }
-$('#settingList').onclick = e => { const b = e.target.closest('button'); if (b) { const i = $('#set_' + b.dataset.n); writeReg(b.dataset.n, i.value, b.dataset.l, i.selectedOptions?.[0]?.text); } };
-$('#boost').onclick = () => writeReg(40698, 1, 'Mer varmvatten', 'på');
-$('#resetAlarm').onclick = () => writeReg(40023, 1, 'Återställ larm', 'ja');
+$('#settingList').onclick = e => {
+  const b = e.target.closest('[data-set]'); if (!b) return;
+  if (S.write_enabled) edit(S.settings.find(s => s.key === b.dataset.set)); else why(b.dataset.set);
+};
+$('#boost').onclick = () => edit({ number: 40698, label: 'Mer varmvatten', action: 1, button: 'Starta', done: 'Pumpen gör mer varmvatten', what: 'Pumpen värmer extra mycket varmvatten en stund. Bra inför besök. Det drar mer el så länge det pågår.' });
+$('#resetAlarm').onclick = () => edit({ number: 40023, label: 'Återställ larm', action: 1, button: 'Återställ', done: 'Larmet är återställt', what: 'Kvitterar larmet i pumpen så att den kan försöka igen. Läs först vad som står på pumpens skärm. Kommer larmet tillbaka: kontakta installatören.' });
 
-function ask(text, input = null, type = 'text') {
-  return new Promise(res => {
-    const d = $('#dlg'), i = $('#dlgInput');
-    $('#dlgText').textContent = text; i.classList.toggle('hidden', input === null); i.type = type; i.value = input ?? '';
-    d.onclose = () => res(d.returnValue === 'ok' ? (input === null ? true : i.value) : null);
-    d.returnValue = ''; d.showModal(); if (input !== null) i.focus();
-  });
+// Rutan där man ändrar ett värde. Allt samlas här: förklaring, nytt värde, varning, lösenord och fel från pumpen.
+let password = '';
+const closeEdit = () => $('#edit').close();
+$('#edit').onclick = e => { if (e.target === e.currentTarget) closeEdit(); };
+function edit(s) {
+  const e = known(s.key), now = s.now ?? val(s.key), form = $('#editForm'), act = has(s.action);
+  const min = s.above_key ? Math.max(s.min, val(s.above_key) ?? s.min) : s.min, max = s.below_key ? Math.min(s.max, val(s.below_key) ?? s.max) : s.max;
+  const part = (title, text) => text ? `<h3>${title}</h3><p>${esc(text)}</p>` : '';
+  const control = act ? '' : s.options
+    ? `<div role="radiogroup" aria-labelledby="editName">${Object.entries(s.options).map(([k, l]) => `<label class="choice"><input type="radio" name="v" value="${k}" ${String(now) === k ? 'checked' : ''}>${esc(l)}${String(now) === k ? '<span class="sub">Nu</span>' : ''}</label>`).join('')}</div>`
+    : `<div><div class="stepper"><button type="button" class="act ghost" data-step="-1" aria-label="Minska">−</button><div><input name="v" inputmode="decimal" autocomplete="off" aria-label="Nytt värde" value="${has(now) ? fmt(now, 2) : ''}"><span class="muted">${esc(unit(s))}</span></div><button type="button" class="act ghost" data-step="1" aria-label="Öka">+</button></div>
+      <p class="sub" style="text-align:center;margin-top:8px">Nu ${esc(shown(s, now))}${has(min) ? `. Går att välja ${fmt(min, 2)} till ${fmt(max, 2)}` : ''}</p></div>`;
+  form.innerHTML = `<h2 id="editName" tabindex="-1" autofocus>${esc(s.label)}</h2>${s.what || e ? `<p>${esc(s.what || e.what)}</p>` : ''}
+    ${control}<div id="editNote" class="note" role="status" hidden></div>
+    ${e ? `<p class="sub"><b>Vanligt:</b> ${esc(e.normal)}</p>${e.more || e.less || e.fix.length ? `<details><summary>När ska jag ändra?</summary>${part('Öka', e.more)}${part('Minska', e.less)}${e.fix.length ? steps(e.fix) : ''}</details>` : ''}` : ''}
+    <label id="pwRow" ${password ? 'hidden' : ''}>Lösenord för ändringar<input type="password" name="pw" autocomplete="current-password" style="width:100%;margin-top:4px"></label>
+    <div id="editError" class="note bad" role="alert" hidden></div>
+    <div class="two"><button type="button" class="act ghost" id="editCancel">Avbryt</button><button class="act" id="editSave"></button></div>`;
+  const input = form.elements.v, save = $('#editSave');
+  const read = () => { if (act) return s.action; const t = String(input.value).trim().replace(/[\u2212\u2013]/g, '-').replace(/\s/g, '').replace(',', '.'); return t === '' || isNaN(t) ? null : Number(t); };
+  const update = () => {
+    const v = read(), changed = act || (has(v) && v !== now), outside = has(v) && !act && !s.options && has(min) && (v < min || v > max);
+    const w = changed && !outside && s.warn?.find(w => ('is' in w && v === w.is) || (has(w.above) && v > w.above) || (has(w.below) && v < w.below) || (has(w.jump) && Math.abs(v - now) > w.jump));
+    const note = outside ? `Välj ett värde från ${fmt(min, 2)} till ${fmt(max, 2)}.` : w ? w.text : '';
+    $('#editNote').textContent = note; $('#editNote').hidden = !note;
+    save.disabled = !changed || outside; save.textContent = act ? s.button : changed && !outside && !s.options ? `Spara ${shown(s, v)}` : 'Spara';
+    form.querySelectorAll('[data-step]').forEach(b => { b.disabled = has(min) && has(v) && (b.dataset.step < 0 ? v <= min : v >= max); });
+  };
+  form.oninput = update;
+  form.onclick = ev => {
+    const b = ev.target.closest('[data-step]'); if (!b) return;
+    const v = Math.round(((read() ?? now ?? 0) + b.dataset.step * (s.step || 1)) * 100) / 100;
+    input.value = fmt(has(min) ? Math.min(max, Math.max(min, v)) : v, 2); update();
+  };
+  $('#editCancel').onclick = closeEdit;
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    const v = read(), pw = password || form.elements.pw.value, err = m => { $('#editError').textContent = m; $('#editError').hidden = !m; };
+    if (!pw) { err('Skriv lösenordet först.'); form.elements.pw.focus(); return; }
+    err(''); save.disabled = true; save.textContent = 'Vänta…';
+    const r = await writeReg(s.number, v, pw);
+    if (!save.isConnected) { if (!r.ok) toast(`${s.label}: ${r.error}`); return; } // rutan stängdes under tiden
+    update();
+    if (!r.ok) { if (r.status === 401) $('#pwRow').hidden = false; err(r.error); return; }
+    closeEdit();
+    if (act) toast(s.done);
+    else toast(`${s.label} är nu ${shown(s, r.value)}`, has(now) ? 'Ångra' : '', async () => {
+      const u = await writeReg(s.number, now, password); toast(u.ok ? `${s.label} är åter ${shown(s, u.value)}` : `${s.label}: ${u.error}`); s.saved?.();
+    });
+    s.saved?.();
+  };
+  update(); $('#edit').showModal(); $('#edit').scrollTop = 0;
 }
-async function writeReg(number, value, label, shown) {
-  const pw = $('#pw').value || await ask('Lösenord för ändringar', '', 'password');
-  if (!pw || !await ask(`Ändra "${label}" till ${shown ?? value}?`)) return;
+async function writeReg(number, value, pw) {
   try {
-    const r = await fetch(`/api/registers/${number}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: Number(value), password: pw }) });
-    const j = await r.json();
-    toast(r.ok ? `${label}: ändrat` : j.detail || 'Fel ' + r.status);
-    if (r.ok) { await refresh(); buildSettings(); }
-  } catch { toast('Appen nås inte'); }
+    const r = await fetch(`/api/registers/${number}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value, password: pw }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) password = ''; else if (r.ok) password = pw;
+    if (r.ok) await refresh();
+    return { ok: r.ok, status: r.status, value: j.value, error: typeof j.detail === 'string' ? j.detail : 'Fel ' + r.status };
+  } catch { return { ok: false, error: 'Appen nås inte. Kontrollera värdet innan du försöker igen.' }; }
 }
 
 // ---------- händelser ----------
@@ -487,8 +544,8 @@ async function readReg(n) {
 $('#regRows').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.read) return readReg(b.dataset.read);
-  const r = regs.find(x => x.number === +b.dataset.edit), v = await ask(`Nytt värde för ${r.title}${has(r.min) ? ` (${r.min} till ${r.max})` : ''}`, '');
-  if (v) { await writeReg(r.number, v.replace(',', '.'), r.title); readReg(r.number); }
+  const r = regs.find(x => x.number === +b.dataset.edit), now = await api('/api/registers/' + r.number).catch(() => null);
+  edit({ ...r, label: r.title, now: now?.value, saved: () => readReg(r.number) });
 };
 
 // ---------- flikar och uppdatering ----------
@@ -506,7 +563,7 @@ async function refresh() {
   try {
     const [s, e] = await Promise.all([api('/api/status'), api('/api/energy?days=' + $('#days').value)]);
     S = s; E = e; G ??= await api('/api/guide').catch(() => null); renderToday();
-    $('#writeOff').classList.toggle('hidden', S.write_enabled); $('#writeOn').classList.toggle('hidden', !S.write_enabled);
+    if (!$('#settings').classList.contains('hidden')) buildSettings();
   } catch { $('#updated').textContent = 'Appen nås inte'; $('#dot').className = 'dot bad'; }
 }
 refresh();

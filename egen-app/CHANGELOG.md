@@ -2,6 +2,15 @@
 
 Versionsnumret syns överst i appen. Samma nummer finns som tagg på imagen, så det går att gå tillbaka.
 
+## 0.6.0
+
+- Fliken Styrning är omgjord. Inställningarna är en lista med dagens värden, i grupper. Tryck på en rad för att ändra.
+- Allt om en ändring finns i samma ruta: förklaring, plus och minus, vad som är vanligt, lösenord och eventuellt fel.
+  Spara går bara att trycka på när något är ändrat, och efteråt går det att ångra.
+- Rutan varnar innan du sparar något som kan ge problem, till exempel Endast tillsats.
+- Max eltillsats går att välja upp till 9 kW, som är elpatronens storlek i S735-7. Förut stod det 45.
+- Inställningarna syns även när ändringar är avstängda.
+
 ## 0.5.0
 
 - Fliken Förklaringar: vad varje värde betyder, vad som är normalt och hur du ökar, minskar eller åtgärdar.

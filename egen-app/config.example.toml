@@ -51,8 +51,18 @@ start_fail_minutes = 20
 supply_min_c = 18.0
 return_min_c = 15.0
 hot_water_min_c = 35.0
-# Meddela när eltillsatsen går (kostar pengar). Sätt false om det blir tjatigt.
-notify_add_heat = true
+# Notis varje gång eltillsatsen startar. Av från början, eftersom det händer ofta när det är kallt.
+notify_add_heat = false
+# Värmen räcker inte till: gradminuter under detta i så här många timmar fast kompressorn går
+dm_deep = -1000
+dm_deep_hours = 3
+# Lägsta luftflöde i m³/h (Nibes gräns för S735-7) och kallaste frånluft
+airflow_min = 90
+exhaust_min_c = 15.0
+# Gårdagen sammanfattas en gång: elpatronens kWh i milt väder, antal starter och antal avfrostningar
+add_mild_kwh = 5
+starts_per_day = 30
+defrosts_per_day = 30
 # Påminn om filtret när luftflödet, räknat per procent fläktfart, har sjunkit så här mycket. 0 = av.
 filter_drop_percent = 15
 # Minsta tid mellan två likadana larm (minuter)

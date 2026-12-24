@@ -32,6 +32,9 @@ av en löst säkring. Flera larm täcker varandra:
 | **Värmepumpen svarar inte** | Pumpen har slutat svara 3 gånger i rad (cirka 1,5 min). Händer om fasen som matar styrningen försvinner, eller vid strömavbrott. |
 | **Kompressorn står still trots värmebehov** | Gradminuterna är under −400 och kompressorn har inte gått på 30 minuter. Fångar fallet där pumpen lever men kompressorn inte kan starta. |
 | **Kompressorn startar inte** | Pumpen begär start men kompressorn har inte kommit igång på 20 minuter. Varning. |
+| **För lite luft genom pumpen** | Luftflöde under 90 m³/h i 30 minuter, Nibes gräns för S735-7. |
+| **Kall frånluft** | Under 15 °C i en timme. Vid 10 °C stoppar pumpen kompressorn. |
+| **Värmen räcker inte till** | Gradminuter under −1000 i tre timmar fast kompressorn går. |
 | **Pumpen visar larm** | Pumpens eget larmnummer, inverterlarm eller klass 1-larm. Nummer 221 visas vid varje avfrostning och larmar bara om det blir kvar. |
 | **Låg framledning / retur** | Framledning under 18 °C eller retur under 15 °C när det är kallare än +5 ute. |
 | **Lågt varmvatten** | Varmvatten topp under 35 °C. |
@@ -39,7 +42,11 @@ av en löst säkring. Flera larm täcker varandra:
 | **Kallt i garaget** | Samma givare, under 10 °C i 30 minuter. |
 | **Garagets givare svarar inte** | En givare har varit tyst i 15 minuter, till exempel vid strömavbrott i garaget. |
 | **Dags att titta på luftfiltret** | Information. Luftflödet, räknat per procent fläktfart, har de senaste tre dygnen varit minst 15 % lägre än det bästa dygnet. |
-| **Eltillsatsen går** | Information (går att stänga av). |
+| **Eltillsatsen går** | Syns under Händelser. Notis bara med `notify_add_heat = true`, eftersom det är normalt vid kyla. |
+| **Gårdagen** | Information, en gång per dygn: elpatronen gick mycket i milt väder, låg COP, många starter eller många avfrostningar. |
+
+Fliken **Förklaringar** i appen visar alla notiser, när de kommer och vad du ska göra. Där står också vad varje
+värde betyder, vad som är normalt och hur du ökar eller minskar det.
 
 Du får ett meddelande när larmet börjar och ett när det är över. Ett larm som pågår påminner var 2:a timme.
 
@@ -268,6 +275,7 @@ app/registers.py      vilka register som visas och vilka inställningar som har 
 app/alerts.py         larmregler, ntfy och heartbeat
 app/energy.py         el per timme och dygn, COP
 app/garage.py         garagets givare och fryslarm
+app/guide.py          förklaringar, normalvärden, bedömning och texterna om notiser
 app/airflow.py        påminnelse om luftfiltret
 app/store.py          historik i SQLite
 app/backup.py         säkerhetskopia av historiken

@@ -20,7 +20,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
-from app import __version__  # noqa: E402
+from app import __version__, guide  # noqa: E402
+from app.config import Config  # noqa: E402
 from app.energy import EnergyMeter  # noqa: E402
 from app.registers import DASHBOARD, PRIORITY_SV, SETTINGS, load_registers  # noqa: E402
 from simulator import BASE  # noqa: E402
@@ -77,7 +78,7 @@ def history(now: float) -> dict[str, list]:
     return out
 
 
-def status(now: float, hist: dict, regs: dict) -> dict:
+def status(now: float, hist: dict, regs: dict, today: dict) -> dict:
     values = {}
     latest = {k: round(v[-1][1], 1) for k, v in hist.items()}
     heat = {"compressor_freq": 52, "compressor_power": 1390, "power_now": 1.52, "flow": 13.1,
@@ -94,7 +95,8 @@ def status(now: float, hist: dict, regs: dict) -> dict:
     return {
         "values": values, "updated": now, "online": True, "error": None, "missing": [], "reason": "Går",
         "full_speed": False, "cop_total": 2.91, "filter_drop": 3,
-        "live": {"heat_kw": round(kw, 2), "cop": round(kw / 1.39, 1)}, "version": __version__, "commit": "", "alerts": [],
+        "live": {"heat_kw": round(kw, 2), "cop": round(kw / 1.39, 1)}, "version": __version__, "commit": "",
+        "alerts": [], "health": guide.health(Config(host=""), values, today, latest["garage_air"]),
         "compressor": {"on": True, "state_minutes": 64, "last_off_minutes": 6, "last_on_minutes": 82,
                        "last_stop_reason": "Avfrostning", "runtime_today_h": 9.4, "starts_today": 2},
         "garage": {
@@ -124,7 +126,7 @@ def data() -> dict:
     regs, hist = load_registers(), history(now)
     days, hours = energy(now)
     return {
-        "snap": now, "status": status(now, hist, regs), "energy": days, "hours": hours, "history": hist,
+        "snap": now, "status": status(now, hist, regs, days["days"][-1]), "guide": guide.build(Config(host=""), {}), "energy": days, "hours": hours, "history": hist,
         "events": events(now),
         "registers": [[r.number, r.title, r.unit, r.writable, r.to_dict()["min"], r.to_dict()["max"]]
                       for r in sorted(regs.values(), key=lambda r: r.number)],
@@ -151,7 +153,7 @@ def build() -> str:
 </style>''')
     page = replace(page, "<body>\n", '''<body>
 <div class="demo"><div class="row"><span>Prototyp med påhittade mätvärden.</span><label for="scene">Visa</label>
-  <select id="scene"><option value="normal">Allt är bra</option><option value="cold">Frysrisk i garaget</option><option value="start">Kompressorn står still</option><option value="dead">Pumpen svarar inte</option></select></div></div>
+  <select id="scene"><option value="normal">Allt är bra</option><option value="filter">Smutsigt filter</option><option value="cold">Frysrisk i garaget</option><option value="start">Kompressorn står still</option><option value="dead">Pumpen svarar inte</option></select></div></div>
 ''')
     page = replace(page, '    <button role="tab" data-tab="all"', '    <button role="tab" data-tab="scan" aria-selected="false">Omvärldskoll</button>\n    <button role="tab" data-tab="all"')
     page = replace(page, '  <section id="all"', (HERE / "omvarld.html").read_text(encoding="utf-8") + '\n  <section id="all"')

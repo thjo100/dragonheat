@@ -1,5 +1,6 @@
 """Startar den simulerade pumpen och appen, så att testerna går hela vägen över Modbus TCP."""
 import os
+import random
 import socket
 import subprocess
 import sys
@@ -14,10 +15,21 @@ sys.path.insert(0, str(ROOT))
 PASSWORD = "test-losenord"
 
 
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+def free_ports(count: int) -> int:
+    """Första av flera lediga portar i rad.
+
+    Under 32768, eftersom systemet lånar ut högre portar till utgående anslutningar när som helst.
+    """
+    while True:
+        first = random.randrange(20000, 32000)
+        try:
+            for port in range(first, first + count):
+                with socket.socket() as s:
+                    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                    s.bind(("0.0.0.0", port))
+            return first
+        except OSError:
+            continue
 
 
 def wait_for_port(port: int, proc: subprocess.Popen, timeout: float = 20) -> None:
@@ -47,9 +59,8 @@ class Running:
 
     def __init__(self, tmp_path: Path, fault: str = "none", password: str = PASSWORD, garage: float | None = None,
                  garage_config: str = ""):
-        self.pump_port, self.web_port, shelly = free_port(), free_port(), free_port()
-        while shelly + 1 in (self.pump_port, self.web_port):  # modul två ligger på porten efter
-            shelly = free_port()
+        self.pump_port = free_ports(4)  # pumpen, appen och garagets två moduler
+        self.web_port, shelly = self.pump_port + 1, self.pump_port + 2
         self.url = f"http://127.0.0.1:{self.web_port}"
         config = tmp_path / "config.toml"
         config.write_text(

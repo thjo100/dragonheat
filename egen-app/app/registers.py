@@ -57,6 +57,11 @@ class Register:
         }
 
 
+# Snävare gränser än i registerlistan, som gäller hela S-serien. Råa värden.
+# Max eltillsats: ägaren har valt högst 5 kW. Elpatronen i S735-7 klarar 9 kW (installatörshandboken, meny 7.1.5.1).
+LIMITS = {40103: (0, 500)}
+
+
 def load_registers(model_file: str = "s735.json") -> dict[int, Register]:
     path = os.path.join(os.path.dirname(nibe.__file__), "data", model_file)
     with open(path, encoding="utf-8") as fh:
@@ -69,6 +74,7 @@ def load_registers(model_file: str = "s735.json") -> dict[int, Register]:
             continue
         if v.get("size") not in SIZES:
             continue
+        low, high = LIMITS.get(num, (v.get("min"), v.get("max")))
         regs[num] = Register(
             number=num,
             title=v.get("title", key),
@@ -76,8 +82,8 @@ def load_registers(model_file: str = "s735.json") -> dict[int, Register]:
             factor=int(v.get("factor", 1) or 1),
             unit=v.get("unit", "") or "",
             writable=bool(v.get("write", False)),
-            min=v.get("min"),
-            max=v.get("max"),
+            min=low,
+            max=high,
             mappings={str(k): str(m) for k, m in (v.get("mappings") or {}).items()},
         )
     return regs
@@ -171,19 +177,33 @@ DASHBOARD: dict[str, int] = {
 }
 
 # Inställningar som får ett eget reglage i appen. Allt annat skrivbart finns under "Alla register".
+# `warn` visas innan man sparar: `below` och `above` jämförs med det nya värdet, `is` med valt alternativ och
+# `jump` med hur stor ändringen är.
+ONE_STEP = {"jump": 1, "text": "Ändra helst ett steg i taget och vänta minst ett dygn, så att du ser vad det gjorde."}
 SETTINGS: list[dict] = [
-    {"key": "heat_curve", "label": "Värmekurva", "step": 1},
-    {"key": "heat_offset", "label": "Förskjutning värmekurva", "step": 1},
-    {"key": "min_supply", "label": "Min framledning", "step": 1},
-    {"key": "max_supply", "label": "Max framledning", "step": 1},
-    {"key": "hw_mode", "label": "Varmvattenbehov", "options": {"0": "Litet", "1": "Medel", "2": "Stort", "4": "Smart control"}},
-    {"key": "ventilation_mode", "label": "Ventilation", "options": {"0": "Normal", "1": "Hastighet 1", "2": "Hastighet 2", "3": "Hastighet 3", "4": "Hastighet 4"}},
-    {"key": "fan_normal", "label": "Fläkt normal (%)", "step": 1},
-    {"key": "oper_mode", "label": "Driftläge", "options": {"0": "Auto", "1": "Manuellt", "2": "Endast tillsats"}},
-    {"key": "max_add_heat", "label": "Max eltillsats (kW)", "step": 0.5},
-    {"key": "periodic_hw", "label": "Periodisk varmvattenhöjning (mot legionella)", "options": {"0": "Av", "1": "På"}},
-    {"key": "periodic_hw_days", "label": "Dagar mellan höjningarna", "step": 1},
-    {"key": "spa_active", "label": "Smart prisanpassning (elpris)", "options": {"0": "Av", "1": "På"}},
+    {"key": "heat_curve", "group": "Värme", "label": "Värmekurva", "step": 1, "warn": [ONE_STEP]},
+    {"key": "heat_offset", "group": "Värme", "label": "Förskjutning värmekurva", "step": 1, "warn": [ONE_STEP]},
+    {"key": "min_supply", "group": "Värme", "label": "Min framledning", "step": 1, "below_key": "max_supply",
+     "warn": [{"above": 35, "text": "Vattnet blir minst så här varmt även i milt väder. Det kan bli för varmt inne och sänker COP."}]},
+    {"key": "max_supply", "group": "Värme", "label": "Max framledning", "step": 1, "above_key": "min_supply",
+     "warn": [{"below": 45, "text": "Det kan bli för kallt inne när det är som kallast ute."},
+              {"above": 60, "text": "Högre än vad som är vanligt med element. Kontrollera att garagets shunt klarar det."}]},
+    {"key": "hw_mode", "group": "Varmvatten", "label": "Varmvattenbehov",
+     "options": {"0": "Litet", "1": "Medel", "2": "Stort", "4": "Smart control"}},
+    {"key": "periodic_hw", "group": "Varmvatten", "label": "Periodisk varmvattenhöjning", "options": {"0": "Av", "1": "På"},
+     "warn": [{"is": 0, "text": "Höjningen skyddar mot legionella. Låt den helst vara på."}]},
+    {"key": "periodic_hw_days", "group": "Varmvatten", "label": "Dagar mellan höjningarna", "step": 1,
+     "warn": [{"above": 14, "text": "Längre mellanrum ger sämre skydd mot legionella."}]},
+    {"key": "ventilation_mode", "group": "Ventilation", "label": "Ventilation",
+     "options": {"0": "Normal", "1": "Hastighet 1", "2": "Hastighet 2", "3": "Hastighet 3", "4": "Hastighet 4"}},
+    {"key": "fan_normal", "group": "Ventilation", "label": "Fläkt normal", "step": 1,
+     "warn": [{"jump": 5, "text": "Ändra i små steg och se att luftflödet håller sig över 150 m³/h."}]},
+    {"key": "oper_mode", "group": "Drift och el", "label": "Driftläge",
+     "options": {"0": "Auto", "1": "Manuellt", "2": "Endast tillsats"},
+     "warn": [{"is": 2, "text": "Då värmer bara elpatronen. Det blir dyrt."}]},
+    {"key": "max_add_heat", "group": "Drift och el", "label": "Max eltillsats", "step": 0.5,
+     "warn": [{"below": 0.5, "text": "Utan elpatron kan huset och garaget bli för kalla när det är riktigt kallt ute."}]},
+    {"key": "spa_active", "group": "Drift och el", "label": "Smart prisanpassning", "options": {"0": "Av", "1": "På"}},
 ]
 
 PRIORITY_SV = {"10": "Av", "20": "Varmvatten", "30": "Värme", "40": "Pool", "60": "Kyla"}

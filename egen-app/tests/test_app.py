@@ -81,6 +81,14 @@ def test_write_setting(start):
     assert httpx.get(f"{app.url}/api/status").json()["values"]["heat_curve"]["value"] == 8
 
 
+def test_electric_heater_cannot_be_raised_above_the_limit(start):
+    app = start()
+    url = f"{app.url}/api/registers/40103"
+    assert httpx.post(url, json={"value": 5.5, "password": PASSWORD}).status_code == 400
+    assert httpx.get(url).json()["value"] == 5
+    assert httpx.post(url, json={"value": 4.5, "password": PASSWORD}).json()["value"] == 4.5
+
+
 def test_write_disabled_without_password(start):
     app = start(password="")
     r = httpx.post(f"{app.url}/api/registers/40027", json={"value": 8, "password": ""})

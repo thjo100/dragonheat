@@ -12,9 +12,9 @@ Appen pratar direkt med pumpen i hemmets nätverk, utan molntjänst, och körs p
 
 ## Så ser den ut i mobilen
 
-| Idag | El och COP | Styrning |
-|---|---|---|
-| ![Dagens COP, el och garagets temperaturer](bilder/mobil-idag.png) | ![El per dygn](bilder/mobil-el.png) | ![Värmekurva och framledning](bilder/mobil-styrning.png) |
+| Idag | El och COP | Styrning | Ändra ett värde |
+|---|---|---|---|
+| ![Dagens COP, el och garagets temperaturer](bilder/mobil-idag.png) | ![El per dygn](bilder/mobil-el.png) | ![Lista med inställningar och deras värden](bilder/mobil-styrning.png) | ![Rutan där värmekurvan ändras](bilder/mobil-andra.png) |
 
 **När något är fel** står det överst i appen, och du får en notis:
 

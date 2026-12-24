@@ -208,7 +208,7 @@ Lägg till sidan på hemskärmen (Dela → Lägg till på hemskärmen) så ser d
 
 Skrivning är avstängd tills du gör två saker: sätter `write_password` i `config.toml`, och stänger av
 *Endast läsning av Modbus* i pumpens meny 7.5.9. Låt gärna båda vara kvar tills avläsningen fungerar. Varje ändring loggas under
-*Händelser*. Appen kontrollerar att värdet ligger inom pumpens tillåtna intervall, men tänk på att
+*Händelser*. Tryck på en rad under *Styrning* för att ändra den. Appen kontrollerar att värdet ligger inom pumpens tillåtna intervall, men tänk på att
 fel värden i de mer avancerade registren kan påverka driften. Ändra en sak i taget och skriv upp vad
 det var innan.
 

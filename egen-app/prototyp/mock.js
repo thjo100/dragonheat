@@ -37,6 +37,16 @@ window.fetch = async (url, opt) => {
     D.events.unshift({ ts: now() - off, level: 'change', message: `${s.group}, ${s.label.toLowerCase()}: nytt värde ${x}` });
     return json({ value: x });
   }
+  if (p.startsWith('/api/add-rule/')) {
+    const rule = status.add_rule, get = k => rule.settings.find(s => s.key === k), s = get(p.split('/').pop()), x = JSON.parse(opt.body).value;
+    if (x < s.min || x > s.max) return json({ detail: `Välj ett värde från ${s.min} till ${s.max}.` }, 400);
+    s.now = x; get('stop_c').min = Math.max(16, get('start_c').now + .5); get('start_c').max = Math.min(24, get('stop_c').now - .5);
+    const room = status.values.room.value, text = `${room.toLocaleString('sv-SE', { minimumFractionDigits: 1 })} °C inne.`;
+    rule.on = get('on').now === 1; rule.stopped = rule.on && room >= get('stop_c').now;
+    rule.reason = !rule.on ? 'Regeln är av.' : rule.stopped ? `Elpatronen är stoppad för värme. Det är ${text}` : `Elpatronen får gå. Det är ${text}`;
+    D.events.unshift({ ts: now() - off, level: 'change', message: `${s.group}, ${s.label.toLowerCase()}: nytt värde ${x}` });
+    return json({ value: x });
+  }
   const r = regs.get(n), v = known(n);
   if (opt?.method === 'POST') {
     const x = JSON.parse(opt.body).value;

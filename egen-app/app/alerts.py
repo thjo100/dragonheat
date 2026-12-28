@@ -76,6 +76,7 @@ class AlertEngine:
         self.defrost_alarm_since: float | None = None
         self.defrost_seen = 0.0
         self.since: dict[str, float] = {}
+        self.add_stopped = False  # regeln i add_rule.py håller elpatronen stoppad
 
     async def set(self, code: str, on: bool, level: str, title: str, message: str = "",
                   push: bool = True) -> None:
@@ -138,7 +139,8 @@ class AlertEngine:
             self.fail_count >= self.cfg.comm_fail_count,
             "critical", "Värmepumpen svarar inte",
             "Kontrollera säkringarna (alla tre faserna) och att pumpen har ström. "
-            f"Senaste fel: {error}",
+            f"Senaste fel: {error}"
+            + (" Elpatronen är stoppad av regeln i appen. Tillåt den i pumpens meny 7.1.10.2 om det blir kallt." if self.add_stopped else ""),
         )
 
     async def filter_result(self, drop: int | None) -> None:
@@ -232,8 +234,8 @@ class AlertEngine:
         await self.set("hw_low", hw is not None and hw < self.cfg.hot_water_min_c, "warning", "Lågt varmvatten",
                         f"Varmvattnet är {hw} °C.")
 
-        # 5. Kompressorn går men hinner inte med
-        await self.set("heat_deficit", self._held("heat_deficit", dm is not None and dm < self.cfg.dm_deep and not should,
+        # 5. Kompressorn går men hinner inte med. Med elpatronen stoppad är underskottet väntat, och då är huset varmt.
+        await self.set("heat_deficit", self._held("heat_deficit", dm is not None and dm < self.cfg.dm_deep and not should and not self.add_stopped,
                                                   self.cfg.dm_deep_hours * 60),
                        "warning", "Värmen räcker inte till",
                        f"Gradminuter {dm}. Elda gärna, och sänk värmen i garaget om det går.")

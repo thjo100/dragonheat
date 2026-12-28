@@ -2,6 +2,16 @@
 
 Versionsnumret syns överst i appen. Samma nummer finns som tagg på imagen, så det går att gå tillbaka.
 
+## 0.9.0
+
+- Ny regel under Styrning: elpatronen stoppas för värme när rumsgivaren visar 20,5 °C och tillåts igen under 20,0 °C.
+  Regeln är avstängd från början och gränserna går att ändra i appen.
+- Elpatronen får alltid gå när det är kallare än −15 °C ute, när garaget är under 10 °C, när pumpen eller garaget
+  larmar, när ett värde saknas och när driftläget inte är Auto.
+- Regeln ändrar Stopp av tillsats i pumpen (meny 7.1.10.2) och återställer värdet när den stängs av eller appen stängs.
+  Ändras värdet för hand på pumpen stänger regeln av sig själv.
+- Nya notiser: om elpatronen inte går att släppa på, och om den går trots regeln.
+
 ## 0.8.0
 
 - Dra nedåt högst upp på sidan för att uppdatera, när appen ligger på iPhones hemskärm. Hela appen laddas om, så

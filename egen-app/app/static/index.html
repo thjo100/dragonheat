@@ -288,7 +288,7 @@ function renderToday() {
     ['varav elpatron', today?.add, 'kWh', prev ? `Igår ${fix(prev.add, 1)} kWh` : ''],
     ['Kostnad idag', today?.cost, 'kr', '', 0],
     ['Effekt', val('power_now'), 'kW', `Kompressorn ${fmt(val('compressor_power'), 0)} W`, 2, 'power_now'],
-    ['Elpatron', val('add_heat_power'), 'kW', `Högst ${fmt(val('max_add_heat'))} kW`, 2, 'add_heat_power'],
+    ['Elpatron', val('add_heat_power'), 'kW', S.add_rule.on || S.add_rule.stopped ? esc(S.add_rule.reason) : `Högst ${fmt(val('max_add_heat'))} kW`, 2, 'add_heat_power'],
     ['COP just nu', S.live?.cop, '', `Uppskattat, cirka ${fmt(S.live?.heat_kw)} kW värme`],
     ['Gradminuter', val('degree_minutes'), '', `Elpatronen startar när underskottet blir för stort`, 0, 'degree_minutes'],
   ]);
@@ -450,15 +450,17 @@ const shown = (s, v) => !has(v) ? '–' : s.options ? s.options[v] ?? String(v) 
 let settingsHtml = '';
 function buildSettings() {
   $('#writeOff').classList.toggle('hidden', S.write_enabled); $('#writeOn').classList.toggle('hidden', !S.write_enabled);
-  const list = [...S.settings.filter(s => has(val(s.key)) && !(s.key === 'periodic_hw_days' && val('periodic_hw') === 0)), ...(S.garage?.settings || [])];
-  const html = [...new Set(list.map(s => s.group))].map(g => `<h2 style="margin-bottom:4px" data-group="${esc(g)}">${esc(g)}</h2>${list.filter(s => s.group === g).map(s =>
+  const list = [...S.settings.filter(s => has(val(s.key)) && !(s.key === 'periodic_hw_days' && val('periodic_hw') === 0)), ...(S.garage?.settings || []), ...S.add_rule.settings];
+  const rule = S.add_rule, notes = { [rule.settings[0].group]: [rule.reason, rule.error && `Pumpen tog inte emot ändringen: ${rule.error}`, rule.on && !rule.heartbeat && 'Du får ingen notis om Raspberry Pi:n stannar. Fyll i heartbeat_url i config.toml.'].filter(Boolean).join(' ') };
+  const html = [...new Set(list.map(s => s.group))].map(g => `<h2 style="margin-bottom:4px" data-group="${esc(g)}">${esc(g)}</h2>${notes[g] ? `<p class="sub">${esc(notes[g])}</p>` : ''}${list.filter(s => s.group === g).map(s =>
     `<button class="item set" data-set="${s.key}"><span>${esc(s.label)}</span><span><b style="display:inline">${esc(shown(s, nowOf(s)))}</b></span></button>`).join('')}`).join('');
   if (html !== settingsHtml) $('#settingList').innerHTML = settingsHtml = html; // rör inte listan i onödan, då tappas fokus
 }
 $('#settingList').onclick = e => {
   const b = e.target.closest('[data-set]'); if (!b) return;
-  const limit = S.garage?.settings.find(s => s.key === b.dataset.set);
-  if (S.write_enabled) edit(limit ? { ...limit, url: '/api/garage/' + limit.key } : S.settings.find(s => s.key === b.dataset.set));
+  const own = (list, url) => { const s = list?.find(s => s.key === b.dataset.set); return s && { ...s, url: url + s.key }; };
+  const limit = own(S.garage?.settings, '/api/garage/') || own(S.add_rule.settings, '/api/add-rule/');
+  if (S.write_enabled) edit(limit ? limit : S.settings.find(s => s.key === b.dataset.set));
   else if (limit) toast('Ändringar är avstängda. Se texten överst.'); else why(b.dataset.set);
 };
 $('#garageLimits').onclick = () => { show('settings'); $(`[data-group="${S.garage.settings[0].group}"]`)?.scrollIntoView({ block: 'start' }); };

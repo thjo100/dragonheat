@@ -12,6 +12,7 @@ import httpx
 
 from .alerts import AlertEngine
 from .config import Config
+from .garage_limits import describe
 
 log = logging.getLogger(__name__)
 
@@ -109,6 +110,18 @@ class Garage:
         since = self.low_since.get(code)
         return (now - since) / 60 if since else -1
 
+    def limits_changed(self) -> None:
+        """En sänkt gräns ska släppa larmet direkt, utan marginalen som annars hindrar fladder."""
+        air = self.current("garage_air")
+        for code, limit in (("garage_freeze", self.cfg.garage_critical_c), ("garage_cold", self.cfg.garage_warn_c)):
+            if air is not None and air >= limit:
+                self.low_since[code] = None
+
+    def _should_alarm(self, code: str, air: float, limit: float) -> bool:
+        """Ett larm som redan pågår ska inte släppa för att väntetiden förlängs, bara när det blir varmare."""
+        low = self._low_for(code, air, limit)
+        return low >= (0 if code in self.engine.active else self.cfg.garage_delay_minutes)
+
     def heat_reaches_floor(self) -> bool | None:
         air, supply = self.current("garage_air"), self.current("garage_supply")
         return None if air is None or supply is None else supply >= air + 3
@@ -121,9 +134,9 @@ class Garage:
         air = fresh.get("garage_air")
         if air is not None:
             cfg, delay = self.cfg, self.cfg.garage_delay_minutes
-            critical = self._low_for("garage_freeze", air, cfg.garage_critical_c) >= delay
-            warn = self._low_for("garage_cold", air, cfg.garage_warn_c) >= delay
-            text = f"Luften vid porten är {air:.1f} °C och har varit för kall i minst {delay} minuter. ".replace(".", ",", 1)
+            critical = self._should_alarm("garage_freeze", air, cfg.garage_critical_c)
+            warn = self._should_alarm("garage_cold", air, cfg.garage_warn_c)
+            text = f"Luften vid porten är {air:.1f} °C och har varit för kall i minst {delay:g} minuter. ".replace(".", ",", 1)
             if self.heat_reaches_floor() is False:
                 text += "Framledningen till golvet är inte heller varm. Kontrollera shunten, cirkulationspumpen och värmepumpen."
             else:
@@ -135,7 +148,9 @@ class Garage:
 
         now, lost = time.time(), []
         for name, *_ in self.sensors:
-            if now - self.seen.get(name, self.started) >= self.cfg.garage_lost_minutes * 60:
+            code = "garage_air_lost" if name == "garage_air" else "garage_floor_lost"
+            minutes = (now - self.seen.get(name, self.started)) / 60
+            if name not in fresh and (minutes >= self.cfg.garage_lost_minutes or code in self.engine.active):
                 lost.append(name)
         await self.engine.set(
             "garage_air_lost", "garage_air" in lost, "warning", "Garagets givare vid porten svarar inte",
@@ -156,4 +171,5 @@ class Garage:
             "found": self.found,
             "warn_c": self.cfg.garage_warn_c, "critical_c": self.cfg.garage_critical_c,
             "delay_minutes": self.cfg.garage_delay_minutes,
+            "settings": describe(self.cfg) if self.cfg.garage_air_host else [],
         }

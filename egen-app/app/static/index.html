@@ -134,7 +134,7 @@
     <div class="state"><span class="dot" id="dot"></span><div><b id="stateText">Hämtar data…</b><span class="sub" id="stateSub"></span></div></div>
     <div id="alerts"></div>
     <div id="cop"></div>
-    <div id="garageBox" class="hidden"><h2>Garaget</h2><dl class="facts" id="garage"></dl><p class="sub" id="garageNote" style="margin-top:10px"></p></div>
+    <div id="garageBox" class="hidden"><h2>Garaget</h2><dl class="facts" id="garage"></dl><p class="sub" id="garageNote" style="margin-top:10px"></p><button class="act ghost" id="garageLimits">Ändra larmgränserna</button></div>
     <h2>Just nu</h2><p class="sub">Tryck på ett understruket värde för att se vad det betyder och vad du kan göra.</p><dl class="facts" id="now"></dl>
     <h2>Kompressorn</h2><dl class="facts" id="comp"></dl>
     <h2>Temperaturer</h2><dl class="facts" id="temps"></dl>
@@ -323,6 +323,7 @@ function renderGarage() {
   const row = (k, label, note, why) => { const s = g.sensors[k]; if (!s) return [label]; return has(s.value) ? [label, s.value, '°C', note, 1, why] : [label, 'Svarar inte', '', s.seen ? `Senast ${fmt(s.last)} °C, ${new Date(s.seen * 1000).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Har inte svarat än']; };
   facts('#garage', [row('garage_air', 'Luften vid porten', has(g.lowest_24h) ? `Lägst senaste dygnet ${fmt(g.lowest_24h)} °C` : '', 'garage_air'),
     row('garage_supply', 'Golvvärme, framledning', g.heat_reaches_floor === true ? 'Värmen når fram' : g.heat_reaches_floor === false ? 'Ingen tydlig värme just nu' : ''), row('garage_return', 'Golvvärme, retur')]);
+  $('#garageLimits').classList.toggle('hidden', !g.settings.length);
   $('#garageNote').textContent = g.sensors.garage_air ? `Varning under ${fmt(g.warn_c)} °C och frysrisk under ${fmt(g.critical_c)} °C, när det har varat i ${fmt(g.delay_minutes)} minuter.` : 'Inget fryslarm, eftersom givaren vid porten inte är inlagd.';
 }
 
@@ -440,19 +441,23 @@ function lineChart(el, { unit, d, days, zero, series }) {
 // ---------- styrning ----------
 const UNIT = { days: 'dagar' };
 const unit = s => UNIT[s.unit] ?? s.unit ?? '';
+const nowOf = s => s.now ?? val(s.key);
 const shown = (s, v) => !has(v) ? '–' : s.options ? s.options[v] ?? String(v) : `${s.key === 'heat_offset' && v > 0 ? '+' : ''}${fmt(v, 2)}${unit(s) ? ' ' + unit(s) : ''}`;
 let settingsHtml = '';
 function buildSettings() {
   $('#writeOff').classList.toggle('hidden', S.write_enabled); $('#writeOn').classList.toggle('hidden', !S.write_enabled);
-  const list = S.settings.filter(s => has(val(s.key)) && !(s.key === 'periodic_hw_days' && val('periodic_hw') === 0));
-  const html = [...new Set(list.map(s => s.group))].map(g => `<h2 style="margin-bottom:4px">${esc(g)}</h2>${list.filter(s => s.group === g).map(s =>
-    `<button class="item set" data-set="${s.key}"><span>${esc(s.label)}</span><span><b style="display:inline">${esc(shown(s, val(s.key)))}</b></span></button>`).join('')}`).join('');
+  const list = [...S.settings.filter(s => has(val(s.key)) && !(s.key === 'periodic_hw_days' && val('periodic_hw') === 0)), ...(S.garage?.settings || [])];
+  const html = [...new Set(list.map(s => s.group))].map(g => `<h2 style="margin-bottom:4px" data-group="${esc(g)}">${esc(g)}</h2>${list.filter(s => s.group === g).map(s =>
+    `<button class="item set" data-set="${s.key}"><span>${esc(s.label)}</span><span><b style="display:inline">${esc(shown(s, nowOf(s)))}</b></span></button>`).join('')}`).join('');
   if (html !== settingsHtml) $('#settingList').innerHTML = settingsHtml = html; // rör inte listan i onödan, då tappas fokus
 }
 $('#settingList').onclick = e => {
   const b = e.target.closest('[data-set]'); if (!b) return;
-  if (S.write_enabled) edit(S.settings.find(s => s.key === b.dataset.set)); else why(b.dataset.set);
+  const limit = S.garage?.settings.find(s => s.key === b.dataset.set);
+  if (S.write_enabled) edit(limit ? { ...limit, url: '/api/garage/' + limit.key } : S.settings.find(s => s.key === b.dataset.set));
+  else if (limit) toast('Ändringar är avstängda. Se texten överst.'); else why(b.dataset.set);
 };
+$('#garageLimits').onclick = () => { show('settings'); $(`[data-group="${S.garage.settings[0].group}"]`)?.scrollIntoView({ block: 'start' }); };
 $('#boost').onclick = () => edit({ number: 40698, label: 'Mer varmvatten', action: 1, button: 'Starta', done: 'Pumpen gör mer varmvatten', what: 'Pumpen värmer extra mycket varmvatten en stund. Bra inför besök. Det drar mer el så länge det pågår.' });
 $('#resetAlarm').onclick = () => edit({ number: 40023, label: 'Återställ larm', action: 1, button: 'Återställ', done: 'Larmet är återställt', what: 'Kvitterar larmet i pumpen så att den kan försöka igen. Läs först vad som står på pumpens skärm. Kommer larmet tillbaka: kontakta installatören.' });
 
@@ -461,7 +466,7 @@ let password = '';
 const closeEdit = () => $('#edit').close();
 $('#edit').onclick = e => { if (e.target === e.currentTarget) closeEdit(); };
 function edit(s) {
-  const e = known(s.key), now = s.now ?? val(s.key), form = $('#editForm'), act = has(s.action);
+  const e = known(s.key), now = nowOf(s), form = $('#editForm'), act = has(s.action);
   const min = s.above_key ? Math.max(s.min, val(s.above_key) ?? s.min) : s.min, max = s.below_key ? Math.min(s.max, val(s.below_key) ?? s.max) : s.max;
   const part = (title, text) => text ? `<h3>${title}</h3><p>${esc(text)}</p>` : '';
   const control = act ? '' : s.options
@@ -496,25 +501,25 @@ function edit(s) {
     const v = read(), pw = password || form.elements.pw.value, err = m => { $('#editError').textContent = m; $('#editError').hidden = !m; };
     if (!pw) { err('Skriv lösenordet först.'); form.elements.pw.focus(); return; }
     err(''); save.disabled = true; save.textContent = 'Vänta…';
-    const r = await writeReg(s.number, v, pw);
+    const r = await writeValue(s, v, pw);
     if (!save.isConnected) { if (!r.ok) toast(`${s.label}: ${r.error}`); return; } // rutan stängdes under tiden
     update();
     if (!r.ok) { if (r.status === 401) $('#pwRow').hidden = false; err(r.error); return; }
     closeEdit();
     if (act) toast(s.done);
     else toast(`${s.label} är nu ${shown(s, r.value)}`, has(now) ? 'Ångra' : '', async () => {
-      const u = await writeReg(s.number, now, password); toast(u.ok ? `${s.label} är åter ${shown(s, u.value)}` : `${s.label}: ${u.error}`); s.saved?.();
+      const u = await writeValue(s, now, password); toast(u.ok ? `${s.label} är åter ${shown(s, u.value)}` : `${s.label}: ${u.error}`); s.saved?.();
     });
     s.saved?.();
   };
   update(); $('#edit').showModal(); $('#edit').scrollTop = 0;
 }
-async function writeReg(number, value, pw) {
+async function writeValue(s, value, pw) {
   try {
-    const r = await fetch(`/api/registers/${number}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value, password: pw }) });
+    const r = await fetch(s.url || `/api/registers/${s.number}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value, password: pw }) });
     const j = await r.json().catch(() => ({}));
     if (r.status === 401) password = ''; else if (r.ok) password = pw;
-    if (r.ok) await refresh();
+    if (r.ok) { if (s.url) G = null; await refresh(); } // larmgränserna står också i förklaringarna
     return { ok: r.ok, status: r.status, value: j.value, error: typeof j.detail === 'string' ? j.detail : 'Fel ' + r.status };
   } catch { return { ok: false, error: 'Appen nås inte. Kontrollera värdet innan du försöker igen.' }; }
 }

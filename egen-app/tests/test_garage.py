@@ -5,8 +5,10 @@ import httpx
 import pytest
 
 from app import alerts, garage
-from app.config import Config
+from app.config import Config, load_config
 from app.garage import Garage, parse_temperatures
+from app.garage_limits import GarageLimits
+from app.store import Store
 
 
 class Recorder:
@@ -138,3 +140,73 @@ def test_broken_readings_are_ignored():
         "temperature:102": {"tC": -3.2},
     }
     assert parse_temperatures(status) == {100: None, 101: None, 102: -3.2}
+
+
+def test_longer_delay_does_not_silence_an_ongoing_alarm(rig):
+    rig.run(35, air=4.0)
+    rig.garage.cfg.garage_delay_minutes = 120
+    rig.garage.limits_changed()
+    assert rig.run(5) == {"garage_freeze"}
+    assert rig.run(5, air=15.0) == set()
+
+
+def test_changed_limit_applies_directly(rig):
+    assert rig.run(35, air=8.2) == {"garage_cold"}
+    rig.garage.cfg.garage_warn_c = 8.0
+    rig.garage.limits_changed()
+    assert rig.run(1) == set()  # inom marginalen, men gränsen är ändrad med flit
+    rig.garage.cfg.garage_warn_c = 12.0
+    rig.garage.limits_changed()
+    assert rig.run(29) == set()
+    assert rig.run(5) == {"garage_cold"}
+
+
+def limits(store, **cfg):
+    config = Config(host="x", **cfg)
+    return config, GarageLimits(config, store)
+
+
+def test_limits_are_kept_until_config_changes(tmp_path):
+    store = Store(str(tmp_path / "nibe.db"))
+    config, saved = limits(store)
+    saved.set("garage_warn_c", 8)
+    assert config.garage_warn_c == 8
+    assert limits(store)[0].garage_warn_c == 8  # efter en omstart
+    assert limits(store, garage_warn_c=12.0)[0].garage_warn_c == 12  # config.toml ändrades senare
+
+
+def test_limits_that_do_not_fit_together_are_refused(tmp_path):
+    store = Store(str(tmp_path / "nibe.db"))
+    config, saved = limits(store)
+    for key, value in (("garage_warn_c", 5), ("garage_critical_c", 10), ("garage_critical_c", 0),
+                       ("garage_delay_minutes", 0), ("garage_warn_c", float("nan"))):
+        with pytest.raises(ValueError):
+            saved.set(key, value)
+    saved.set("garage_warn_c", 7)
+    config, _ = limits(store, garage_critical_c=9.0)
+    assert (config.garage_warn_c, config.garage_critical_c) == (10, 9)
+
+
+def test_garage_has_its_own_reminder_time(monkeypatch):
+    rig = Rig(monkeypatch, garage_repeat_minutes=20)
+    rig.run(31, air=4.0)
+    assert len(rig.out.sent) == 1
+    rig.run(22)
+    assert [p for _, p, _ in rig.out.sent] == ["urgent", "urgent"]
+
+
+def test_reminder_time_follows_the_other_alarms_until_chosen(tmp_path):
+    path = tmp_path / "config.toml"
+    path.write_text('[pump]\nhost = "x"\n[alerts]\nrepeat_minutes = 60\n')
+    assert load_config(str(path)).garage_repeat_minutes == 60
+    path.write_text('[pump]\nhost = "x"\n[garage]\nrepeat_minutes = 15\n[alerts]\nrepeat_minutes = 60\n')
+    config = load_config(str(path))
+    assert (config.garage_repeat_minutes, config.repeat_minutes) == (15, 60)
+
+
+def test_longer_silence_limit_does_not_clear_a_lost_sensor(rig):
+    rig.run(1)
+    assert rig.run(20, air=None) == {"garage_air_lost"}
+    rig.garage.cfg.garage_lost_minutes = 60
+    assert rig.run(5) == {"garage_air_lost"}
+    assert rig.run(1, air=16.0) == set()

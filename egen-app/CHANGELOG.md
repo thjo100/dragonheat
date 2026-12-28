@@ -2,6 +2,11 @@
 
 Versionsnumret syns överst i appen. Samma nummer finns som tagg på imagen, så det går att gå tillbaka.
 
+## 0.6.1
+
+- Garagets givare hittas på riktiga Shelly Pill. De syns inte i `Shelly.GetStatus`, så appen läser nu
+  `Shelly.GetComponents`. Tidigare hade fryslarmet inte fått någon temperatur från dem.
+
 ## 0.6.0
 
 - Fliken Styrning är omgjord. Inställningarna är en lista med dagens värden, i grupper. Tryck på en rad för att ändra.

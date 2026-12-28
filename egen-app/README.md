@@ -88,8 +88,8 @@ Värdena skickas aldrig till pumpen.
 2. Ställ in modulernas kringutrustning på *OneWire (DS18B20)* och lägg till givarna.
 3. Fyll i `air_host` och `floor_host` under `[garage]` i `config.toml` och starta om appen.
 4. Håll i en av rörgivarna en stund och se vilket värde som stiger. Är framledning och retur ombytta,
-   sätt `supply_id` och `return_id`. Givarnas nummer syns på `http://<modulens-ip>/rpc/Shelly.GetStatus`
-   som `temperature:<nummer>`.
+   sätt `supply_id` och `return_id`. Givarnas nummer syns som `temperature:<nummer>` på
+   `http://<modulens-ip>/rpc/Shelly.GetComponents?dynamic_only=true&include=["status"]`.
 5. Prova larmet: sätt `warn_c` över garagets temperatur och `delay_minutes = 1`, starta om, vänta på notisen
    och ställ tillbaka.
 

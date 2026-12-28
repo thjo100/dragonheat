@@ -20,7 +20,14 @@ class Recorder:
         self.sent.append((title, priority, message))
 
 
+# Så här svarar en riktig Shelly Pill på Shelly.GetStatus fast givarna är inkopplade (förkortat)
+PILL_STATUS = {"ble": {}, "bthome": {}, "cloud": {"connected": True}, "pill": {}, "sys": {"uptime": 1851},
+               "wifi": {"status": "got ip"}, "ws": {"connected": False}}
+
+
 class Rig:
+    old_module = False
+
     def __init__(self, monkeypatch, **cfg):
         self.now, self.air, self.floor = 1_000_000.0, 16.0, (28.0, 23.0)
         monkeypatch.setattr(alerts, "time", self)
@@ -35,9 +42,17 @@ class Rig:
 
     def reply(self, request):
         temps = [self.air] if request.url.host == "port" else self.floor
-        if temps[0] is None:
+        if temps and temps[0] is None:
             raise httpx.ConnectError("borta")
-        return httpx.Response(200, json={f"temperature:{100 + i}": {"id": 100 + i, "tC": t} for i, t in enumerate(temps)})
+        status = {f"temperature:{200 + i}": {"id": 200 + i, "tC": t} for i, t in enumerate(temps)}
+        if self.old_module:
+            return httpx.Response(200, json=status) if request.url.path.endswith("GetStatus") else httpx.Response(404)
+        if request.url.path.endswith("GetStatus"):
+            return httpx.Response(200, json=PILL_STATUS)
+        assert request.url.params["include"] == '["status"]'
+        offset = int(request.url.params["offset"])
+        page = [{"key": k, "status": v} for k, v in status.items()][offset:offset + 1]
+        return httpx.Response(200, json={"components": page, "cfg_rev": 17, "offset": offset, "total": len(status)})
 
     def run(self, minutes, **values):
         self.__dict__.update(values)
@@ -94,9 +109,23 @@ def test_sensor_that_never_answers_alarms(rig):
 
 
 def test_sensors_can_be_swapped(monkeypatch):
-    rig = Rig(monkeypatch, garage_supply_id=101, garage_return_id=100)
+    rig = Rig(monkeypatch, garage_supply_id=201, garage_return_id=200)
     rig.run(1, floor=(23.0, 28.0))
     assert rig.garage.current("garage_supply") == 28.0
+
+
+def test_sensors_are_found_page_by_page(rig):
+    rig.run(1)
+    assert rig.garage.found == {"port": {200: 16.0}, "shunt": {200: 28.0, 201: 23.0}}
+
+
+def test_sensors_in_get_status_still_work(rig):
+    rig.run(1, old_module=True)
+    assert rig.garage.found == {"port": {200: 16.0}, "shunt": {200: 28.0, 201: 23.0}}
+
+
+def test_module_without_sensors_alarms(rig):
+    assert rig.run(20, floor=()) == {"garage_floor_lost"}
 
 
 def test_broken_readings_are_ignored():

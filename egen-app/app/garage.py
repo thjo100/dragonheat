@@ -19,7 +19,7 @@ HYSTERESIS = 0.5  # grader över gränsen innan ett larm släpper, så att det i
 
 
 def parse_temperatures(status: dict) -> dict[int, float | None]:
-    """Alla temperaturgivare i svaret från Shelly.GetStatus. None = givaren går inte att lita på."""
+    """Alla temperaturgivare, med komponentens namn som nyckel. None = givaren går inte att lita på."""
     out: dict[int, float | None] = {}
     for key, comp in status.items():
         kind, _, number = key.partition(":")
@@ -54,15 +54,39 @@ class Garage:
     def enabled(self) -> bool:
         return bool(self.sensors)
 
+    async def _call(self, host: str, method: str, **params) -> dict:
+        r = await self.http.get(f"http://{host}/rpc/{method}", params=params)
+        r.raise_for_status()
+        return r.json()
+
+    async def _read(self, host: str) -> dict[int, float | None]:
+        """Givarna på en modul. Pill visar dem bara i GetComponents, uppdelat på sidor. Finns de inte där
+        provas GetStatus, där andra Shelly-moduler har sina givare."""
+        status: dict = {}
+        seen = 0
+        try:
+            while True:
+                page = await self._call(host, "Shelly.GetComponents", dynamic_only="true", include='["status"]',
+                                        offset=seen)
+                components = page.get("components") or []
+                status.update({c["key"]: c.get("status") or {} for c in components})
+                seen += len(components)
+                if not components or seen >= page.get("total", 0):
+                    break
+        except httpx.HTTPStatusError as exc:
+            log.debug("Shelly %s har inte GetComponents: %s", host, exc)
+        temps = parse_temperatures(status) or parse_temperatures(await self._call(host, "Shelly.GetStatus"))
+        if not temps:
+            log.warning("Shelly %s svarar men har inga temperaturgivare", host)
+        return temps
+
     async def poll(self) -> dict[str, float]:
         """Läser modulerna och returnerar de givare som svarade med ett giltigt värde."""
         self.found = {}
         for host in dict.fromkeys(s[1] for s in self.sensors):
             try:
-                r = await self.http.get(f"http://{host}/rpc/Shelly.GetStatus")
-                r.raise_for_status()
-                self.found[host] = parse_temperatures(r.json())
-            except (httpx.HTTPError, ValueError, AttributeError) as exc:
+                self.found[host] = await self._read(host)
+            except (httpx.HTTPError, ValueError, AttributeError, KeyError, TypeError) as exc:
                 log.warning("Shelly %s svarar inte: %s", host, exc)
         fresh = {}
         for name, host, sensor_id, order in self.sensors:

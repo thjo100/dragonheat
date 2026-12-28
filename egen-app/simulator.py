@@ -13,6 +13,7 @@ import math
 import random
 import struct
 import time
+from urllib.parse import parse_qs, urlsplit
 
 from app.registers import load_registers
 
@@ -102,7 +103,7 @@ async def main():
     server = await asyncio.start_server(lambda r, w: handle(sim, r, w), "0.0.0.0", a.port)
     print(f"Simulerad S735 på port {a.port} (fel: {a.fault})")
     if a.shelly_port:
-        air, floor = {100: a.garage}, {100: 27.5, 101: 23.0}
+        air, floor = {200: a.garage}, {200: 27.5, 201: 23.0}
         for port, temps in ((a.shelly_port, air), (a.shelly_port + 1, floor)):
             await asyncio.start_server(lambda r, w, t=temps: shelly(t, r, w), "0.0.0.0", port)
     async with server:
@@ -110,14 +111,21 @@ async def main():
 
 
 async def shelly(temps: dict[int, float], reader, writer):
-    """Svarar på alla frågor som Shelly.GetStatus på en Shelly Pill med DS18B20-givare."""
+    """En Shelly Pill med DS18B20-givare. Som på en riktig modul saknas givarna i GetStatus, och
+    GetComponents delar upp dem på sidor (här tre delar per sida)."""
     try:
-        await reader.readuntil(b"\r\n\r\n")
-        status = {"pill:0": {}, "sys": {"uptime": 1000}}
-        for i, t in temps.items():
-            t = round(t + random.uniform(-0.1, 0.1), 1)
-            status[f"temperature:{i}"] = {"id": i, "tC": t, "tF": round(t * 1.8 + 32, 1)}
-        body = json.dumps(status).encode()
+        request = urlsplit((await reader.readuntil(b"\r\n\r\n")).split()[1].decode())
+        if request.path == "/rpc/Shelly.GetComponents":
+            offset = int(parse_qs(request.query).get("offset", ["0"])[0])
+            components = [{"key": "pill", "status": {}}, {"key": "sys", "status": {"uptime": 1000}}]
+            for i, t in temps.items():
+                t = round(t + random.uniform(-0.1, 0.1), 1)
+                components.append({"key": f"temperature:{i}", "status": {"id": i, "tC": t, "tF": round(t * 1.8 + 32, 1)}})
+            answer = {"components": components, "cfg_rev": 17, "offset": offset, "total": len(components)}
+            answer["components"] = components[offset:offset + 3]
+        else:
+            answer = {"pill": {}, "sys": {"uptime": 1000}}
+        body = json.dumps(answer).encode()
         writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n"
                      + f"Content-Length: {len(body)}\r\n\r\n".encode() + body)
         await writer.drain()

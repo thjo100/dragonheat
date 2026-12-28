@@ -208,6 +208,7 @@ datorn som kör appen och på mobilen. Då når du appen var du än är, utan ö
 Så gör du steg för steg: [Raspberry Pi:n](RASPBERRY.md).
 
 Lägg till sidan på hemskärmen (Dela → Lägg till på hemskärmen) så ser den ut som en vanlig app.
+Dra nedåt högst upp på sidan för att uppdatera den, till exempel efter en uppgradering.
 
 ## Ändra inställningar från appen
 

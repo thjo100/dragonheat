@@ -29,7 +29,9 @@ def test_normal_operation(start):
     assert s["values"]["runtime_compressor"]["value"] == 92
     assert -14 < s["values"]["outdoor"]["value"] < -10
     assert codes(s) <= {"add_heat"}
-    assert httpx.get(app.url).status_code == 200
+    page = httpx.get(app.url)
+    assert page.status_code == 200
+    assert page.headers["cache-control"] == "no-cache"
 
 
 def test_energy_is_summed_and_exported(start):

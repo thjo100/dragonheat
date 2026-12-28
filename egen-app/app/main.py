@@ -255,7 +255,8 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 @app.get("/")
 async def index():
-    return FileResponse(os.path.join(STATIC, "index.html"))
+    # Webbläsaren får spara sidan, men ska alltid fråga om det finns en nyare. Annars kan den gamla ligga kvar efter en uppgradering.
+    return FileResponse(os.path.join(STATIC, "index.html"), headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/manifest.webmanifest")

@@ -20,6 +20,9 @@
   * { box-sizing: border-box; min-width: 0; }
   body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); overflow-x: clip; }
   .wrap { max-width: 1080px; margin: 0 auto; padding-inline: 16px; }
+  .pull { display: flex; align-items: flex-end; justify-content: center; height: 0; overflow: hidden; background: var(--top); color: var(--top-muted); font-size: 14px; }
+  .pull span { padding-bottom: 8px; } .pull.settle { transition: height .2s; }
+  @media (prefers-reduced-motion: reduce) { .pull.settle { transition: none; } }
   .top { background: var(--top); color: var(--top-ink); }
   header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 16px; }
   h1 { margin: 0; font-size: 20px; } h1 span { font-size: 14px; font-weight: 400; color: var(--top-muted); white-space: nowrap; } header small { color: var(--top-muted); font-size: 13px; text-align: right; }
@@ -117,6 +120,7 @@
 </style>
 </head>
 <body>
+<div class="pull" id="pull"><span role="status"></span></div>
 <div class="top"><div class="wrap">
   <header><h1>Värmepumpen <span id="version"></span></h1><small id="updated" role="status">Ansluter…</small></header>
   <nav id="tabs" role="tablist">
@@ -575,6 +579,55 @@ refresh();
 setInterval(refresh, 15000);
 // Mobilen pausar sidan i bakgrunden, så hämta nytt direkt när den öppnas igen
 document.addEventListener('visibilitychange', () => document.hidden || refresh());
+
+// ---------- dra nedåt för att uppdatera ----------
+// Bara när appen ligger på iPhones hemskärm. Där saknas webbläsarens egen funktion, som annars gör samma sak.
+if (navigator.standalone) {
+  const box = $('#pull'), text = box.firstElementChild, FAR = 64;
+  let from = null, pulling = false, height = 0, busy = false;
+  const size = (h, settle) => { height = h; box.classList.toggle('settle', settle); box.style.height = h + 'px'; };
+  const say = t => { if (text.textContent !== t) text.textContent = t; };
+  const tab = sessionStorage.getItem('tab');
+  sessionStorage.removeItem('tab');
+  if (tab) show(tab);
+
+  // Hela sidan laddas om, så att även en ny version kommer fram. Först hämtas den på prov: utan svar
+  // skulle hemskärmsappen annars bli en tom sida som inte går att dra i.
+  const reload = async () => {
+    busy = true; say('Uppdaterar…'); size(48, true);
+    try {
+      const r = await fetch('/', { cache: 'reload', signal: AbortSignal.timeout(10000) });
+      if (!r.ok) throw new Error(r.status);
+      await r.text();
+      sessionStorage.setItem('tab', $('#tabs [aria-selected=true]').dataset.tab);
+      location.reload();
+    } catch { busy = false; size(0, true); toast('Appen nås inte'); }
+  };
+  document.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    if (pulling) size(0, true);
+    pulling = false;
+    from = !busy && e.touches.length === 1 && scrollY <= 0 && !document.querySelector('dialog[open]') ? { x: t.clientX, y: t.clientY } : null;
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!from) return;
+    const dx = e.touches[0].clientX - from.x, dy = e.touches[0].clientY - from.y;
+    if (!pulling) {
+      if (!dx && !dy) return;
+      if (dy <= Math.abs(dx) || !e.cancelable) { from = null; return; } // vanlig rullning, eller flikraden i sidled
+      pulling = true;
+    }
+    e.preventDefault();
+    size(Math.min(96, Math.max(0, dy) / 2), false);
+    say(height >= FAR ? 'Släpp för att uppdatera' : 'Dra nedåt för att uppdatera');
+  }, { passive: false });
+  const end = e => {
+    if (pulling) { if (e.type === 'touchend' && height >= FAR) reload(); else size(0, true); }
+    from = null; pulling = false;
+  };
+  document.addEventListener('touchend', end);
+  document.addEventListener('touchcancel', end);
+}
 }
 </script>
 </body>

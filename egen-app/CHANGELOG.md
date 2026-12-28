@@ -2,6 +2,12 @@
 
 Versionsnumret syns överst i appen. Samma nummer finns som tagg på imagen, så det går att gå tillbaka.
 
+## 0.8.0
+
+- Dra nedåt högst upp på sidan för att uppdatera, när appen ligger på iPhones hemskärm. Hela appen laddas om, så
+  även en ny version kommer fram, och du blir kvar på samma flik. Når appen inte servern ligger sidan kvar som den var.
+- Webbläsaren frågar alltid om det finns en nyare sida, så att den gamla inte blir kvar efter en uppgradering.
+
 ## 0.7.0
 
 - Garagets larmgränser går att ändra i appen, under Styrning eller från rutan Garaget: varning, frysrisk,

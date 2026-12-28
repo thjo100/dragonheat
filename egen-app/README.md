@@ -48,7 +48,8 @@ av en löst säkring. Flera larm täcker varandra:
 Fliken **Förklaringar** i appen visar alla notiser, när de kommer och vad du ska göra. Där står också vad varje
 värde betyder, vad som är normalt och hur du ökar eller minskar det.
 
-Du får ett meddelande när larmet börjar och ett när det är över. Ett larm som pågår påminner var 2:a timme.
+Du får ett meddelande när larmet börjar och ett när det är över. Ett larm som pågår påminner var 2:a timme. Garagets larm
+har en egen påminnelsetid.
 
 **Det här upptäcks inte:** om säkringen löser på en fas som bara matar elpatronen fortsätter pumpen att svara
 och kompressorn att gå. Då märks det först när det blir så kallt att elpatronen behövs, som låg framledning
@@ -58,7 +59,7 @@ eller gradminuter som fortsätter sjunka. Vilken fas som matar vad i din install
 skicka något. Därför finns en "dead man's switch" (se *Heartbeat* nedan). Den larmar när appen
 **slutar** höra av sig, så den täcker även de fallen. Slå på den.
 
-Alla gränser går att ändra i `config.toml`.
+Alla gränser går att ändra i `config.toml`. Garagets går också att ändra i appen, under **Styrning**.
 
 ## El och COP
 
@@ -90,8 +91,12 @@ Värdena skickas aldrig till pumpen.
 4. Håll i en av rörgivarna en stund och se vilket värde som stiger. Är framledning och retur ombytta,
    sätt `supply_id` och `return_id`. Givarnas nummer syns som `temperature:<nummer>` på
    `http://<modulens-ip>/rpc/Shelly.GetComponents?include=["status"]`.
-5. Prova larmet: sätt `warn_c` över garagets temperatur och `delay_minutes = 1`, starta om, vänta på notisen
-   och ställ tillbaka.
+5. Prova larmet: öppna **Styrning → Garagets larm** i appen, sätt *Varning under* över garagets temperatur och
+   *Larma efter* till 1 minut. Vänta på notisen och ställ tillbaka.
+
+Gränserna ändras i appen med samma lösenord som pumpens inställningar (`write_password`) och gäller direkt.
+Värdena under `[garage]` i `config.toml` används tills du ändrar i appen. Ändrar du sedan samma rad i
+`config.toml` och startar om gäller den igen.
 
 ## Steg 1: Slå på Modbus i pumpen
 
@@ -275,6 +280,7 @@ app/registers.py      vilka register som visas och vilka inställningar som har 
 app/alerts.py         larmregler, ntfy och heartbeat
 app/energy.py         el per timme och dygn, COP
 app/garage.py         garagets givare och fryslarm
+app/garage_limits.py  garagets larmgränser, som ändras i appen
 app/guide.py          förklaringar, normalvärden, bedömning och texterna om notiser
 app/airflow.py        påminnelse om luftfiltret
 app/store.py          historik i SQLite

@@ -20,6 +20,8 @@ from .alerts import DEFROST_ALARM, AlertEngine, Notifier
 from .config import load_config
 from .energy import EnergyMeter
 from .garage import Garage
+from .garage_limits import KEYS as LIMIT_KEYS
+from .garage_limits import GarageLimits
 from .modbus_client import NibeModbus, PumpError
 from .registers import DASHBOARD, PRIORITY_SV, SETTINGS, load_registers
 from .store import Store
@@ -31,6 +33,7 @@ COMMIT = os.environ.get("NIBE_COMMIT", "")[:7]
 cfg = load_config()
 REGS = load_registers()
 store = Store(cfg.db_path)
+limits = GarageLimits(cfg, store)
 energy = EnergyMeter(store.db, cfg.price_per_kwh)
 pump = NibeModbus(cfg.host, cfg.port, cfg.unit_id, cfg.word_order)
 notifier = Notifier(cfg)
@@ -347,12 +350,37 @@ class WriteBody(BaseModel):
     password: str
 
 
-@app.post("/api/registers/{number}")
-async def write_register(number: int, body: WriteBody, request: Request):
+def check_password(body: WriteBody) -> None:
     if not cfg.write_password:
         raise HTTPException(403, "Skrivning är avstängd (write_password saknas i config.toml)")
     if not hmac.compare_digest(body.password, cfg.write_password):
         raise HTTPException(401, "Fel lösenord")
+
+
+def note_change(text: str, request: Request) -> None:
+    msg = f"{text} (från {request.client.host if request.client else '?'})"
+    store.add_event("change", "write", msg)
+    log.info("Skrev %s", msg)
+
+
+@app.post("/api/garage/{key}")
+async def write_garage_limit(key: str, body: WriteBody, request: Request):
+    """Garagets larmgränser. De gäller direkt och skickas aldrig till pumpen."""
+    check_password(body)
+    if key not in LIMIT_KEYS or not cfg.garage_air_host:
+        raise HTTPException(404, "Okänd inställning")
+    try:
+        setting, value = limits.set(key, body.value)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    garage.limits_changed()
+    note_change(f"{setting['group']}, {setting['label'].lower()}: {setting['now']:g} -> {value:g} {setting['unit']}", request)
+    return {"ok": True, "value": value}
+
+
+@app.post("/api/registers/{number}")
+async def write_register(number: int, body: WriteBody, request: Request):
+    check_password(body)
     reg = REGS.get(number)
     if not reg:
         raise HTTPException(404, "Okänt register")
@@ -365,7 +393,5 @@ async def write_register(number: int, body: WriteBody, request: Request):
     for key, num in DASHBOARD.items():  # visa det nya värdet direkt, utan att vänta på nästa avläsning
         if num == number and key in state["values"]:
             state["values"][key].update(new)
-    msg = f"{reg.title} ({number}): {old['value']} -> {new['value']} (från {request.client.host if request.client else '?'})"
-    store.add_event("change", "write", msg)
-    log.info("Skrev %s", msg)
+    note_change(f"{reg.title} ({number}): {old['value']} -> {new['value']}", request)
     return {"ok": True, "raw": raw, "value": new["value"]}

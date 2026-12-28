@@ -90,7 +90,8 @@ class AlertEngine:
                                              LEVEL_PRIORITY[level], LEVEL_TAGS[level])
             else:
                 cur.message, cur.title = message, title
-                if now - cur.last_sent > self.cfg.repeat_minutes * 60 and level != "info":
+                repeat = self.cfg.garage_repeat_minutes if code.startswith("garage_") else self.cfg.repeat_minutes
+                if now - cur.last_sent > repeat * 60 and level != "info":
                     cur.last_sent = now
                     await self.notifier.push("Nibe (pågår): " + title, message,
                                              LEVEL_PRIORITY[level], LEVEL_TAGS[level])

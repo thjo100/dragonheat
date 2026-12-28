@@ -45,6 +45,7 @@ class Config:
     garage_critical_c: float = 5.0
     garage_delay_minutes: float = 30
     garage_lost_minutes: float = 15
+    garage_repeat_minutes: float = 120
     db_path: str = "data/nibe.db"
 
 
@@ -53,6 +54,8 @@ def load_config(path: str | None = None) -> Config:
     with open(path, "rb") as fh:
         c = tomllib.load(fh)
     p, w, n, a = c.get("pump", {}), c.get("web", {}), c.get("notify", {}), c.get("alerts", {})
+    # Garaget påminner lika ofta som övriga larm om inget annat är valt
+    g = {"repeat_minutes": a.get("repeat_minutes", 120), **c.get("garage", {})}
     return Config(
         host=p["host"],
         port=int(p.get("port", 502)),
@@ -66,6 +69,6 @@ def load_config(path: str | None = None) -> Config:
         heartbeat_url=n.get("heartbeat_url", ""),
         price_per_kwh=float(c.get("energy", {}).get("price_per_kwh", 0)),
         db_path=os.environ.get("NIBE_DB", c.get("db_path", "data/nibe.db")),
-        **{f"garage_{k}": v for k, v in c.get("garage", {}).items() if f"garage_{k}" in Config.__dataclass_fields__},
+        **{f"garage_{k}": v for k, v in g.items() if f"garage_{k}" in Config.__dataclass_fields__},
         **{k: a[k] for k in a if k in Config.__dataclass_fields__},
     )

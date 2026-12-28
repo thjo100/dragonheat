@@ -2,6 +2,14 @@
 
 Versionsnumret syns överst i appen. Samma nummer finns som tagg på imagen, så det går att gå tillbaka.
 
+## 0.7.0
+
+- Garagets larmgränser går att ändra i appen, under Styrning eller från rutan Garaget: varning, frysrisk,
+  hur länge det ska ha varit för kallt, hur ofta larmet påminner och när en tyst givare larmar. De gäller direkt, utan omstart, och skickas inte till pumpen.
+- Värdena i config.toml används tills du ändrar i appen. Ändrar du sedan i config.toml gäller den igen.
+- Garagets larm har en egen påminnelsetid, så att pumpens larm inte påverkas.
+- Ett garagelarm som pågår släpper inte för att väntetiden förlängs.
+
 ## 0.6.1
 
 - Garagets givare hittas på riktiga Shelly Pill. De syns inte i `Shelly.GetStatus`, så appen läser nu

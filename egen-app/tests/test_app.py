@@ -116,3 +116,19 @@ def test_frost_alarm_works_when_the_pump_is_dead(start):
 def test_garage_is_hidden_until_configured(start):
     s = wait_status(start(), lambda s: s["online"])
     assert s["garage"] is None
+
+
+def test_garage_limits_are_changed_in_the_app(start):
+    app = start(garage=9)
+    s = wait_status(app, lambda s: s["garage"] and s["garage"]["sensors"]["garage_air"]["value"])
+    assert [x["now"] for x in s["garage"]["settings"]] == [10, 5, 30, 120, 15]
+    url = f"{app.url}/api/garage/garage_warn_c"
+    assert httpx.post(url, json={"value": 8, "password": "fel"}).status_code == 401
+    assert "6 till 25" in httpx.post(url, json={"value": 3, "password": PASSWORD}).json()["detail"]
+    assert httpx.post(f"{app.url}/api/garage/db_path", json={"value": 3, "password": PASSWORD}).status_code == 404
+    assert httpx.post(url, json={"value": 8, "password": PASSWORD}).json()["value"] == 8
+    s = httpx.get(f"{app.url}/api/status").json()
+    assert s["garage"]["warn_c"] == 8
+    assert s["health"]["garage_air"]["state"] == "ok"
+    assert "Under 8 °C" in httpx.get(f"{app.url}/api/guide").text
+    assert "10 -> 8 °C" in httpx.get(f"{app.url}/api/events").text

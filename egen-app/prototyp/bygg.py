@@ -23,6 +23,7 @@ sys.path.insert(0, str(HERE.parent))
 from app import __version__, guide  # noqa: E402
 from app.config import Config  # noqa: E402
 from app.energy import EnergyMeter  # noqa: E402
+from app.garage_limits import describe  # noqa: E402
 from app.registers import DASHBOARD, PRIORITY_SV, SETTINGS, load_registers  # noqa: E402
 from simulator import BASE  # noqa: E402
 
@@ -103,7 +104,7 @@ def status(now: float, hist: dict, regs: dict, today: dict) -> dict:
             "sensors": {k: {"value": latest[k], "last": latest[k], "seen": now}
                         for k in ("garage_air", "garage_supply", "garage_return")},
             "heat_reaches_floor": True, "found": {}, "lowest_24h": round(min(v for _, v in air), 1),
-            "warn_c": 10, "critical_c": 5, "delay_minutes": 30},
+            "warn_c": 10, "critical_c": 5, "delay_minutes": 30, "settings": describe(Config(host=""))},
         "word_order": "low_first", "write_enabled": True, "poll_seconds": 30,
         "settings": [{**s, **regs[DASHBOARD[s["key"]]].to_dict()} for s in SETTINGS],
     }

@@ -29,6 +29,14 @@ window.fetch = async (url, opt) => {
   if (p === '/api/history') return json(Object.fromEntries(q('keys').split(',').filter(k => D.history[k]).map(k => [k, D.history[k].filter(x => x[0] >= D.snap - q('hours') * 3600).map(x => [x[0] + off, x[1]])])));
   if (p === '/api/events') return json(D.events.map(e => ({ ...e, ts: e.ts + off })));
   if (p === '/api/registers') { const s = q('q').toLowerCase(), w = q('writable') === 'true'; return json(D.registers.filter(r => (!s || r[1].toLowerCase().includes(s) || String(r[0]) === s) && (r[3] || !w)).map(register)); }
+  if (p.startsWith('/api/garage/')) {
+    const key = p.split('/').pop(), x = JSON.parse(opt.body).value, g = status.garage, get = k => g.settings.find(s => s.key === k), s = get(key);
+    if (x < s.min || x > s.max) return json({ detail: `Välj ett värde från ${s.min} till ${s.max}.` }, 400);
+    s.now = g[key.replace('garage_', '')] = x;
+    get('garage_warn_c').min = g.critical_c + 1; get('garage_critical_c').max = Math.min(15, g.warn_c - 1);
+    D.events.unshift({ ts: now() - off, level: 'change', message: `${s.group}, ${s.label.toLowerCase()}: nytt värde ${x}` });
+    return json({ value: x });
+  }
   const r = regs.get(n), v = known(n);
   if (opt?.method === 'POST') {
     const x = JSON.parse(opt.body).value;

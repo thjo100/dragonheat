@@ -30,10 +30,12 @@ air_id = 0
 supply_id = 0
 return_id = 0
 password = ""             # bara om du har satt lösenord på modulerna (samma på båda)
+# De fem följande går också att ändra i appen, under Styrning. Den senaste ändringen gäller.
 warn_c = 10.0             # varning under den här temperaturen
 critical_c = 5.0          # kritiskt larm, frysrisk
 delay_minutes = 30        # så länge måste det vara för kallt, så att en öppen port inte larmar
 lost_minutes = 15         # larma när en givare inte har svarat på så här länge
+repeat_minutes = 120      # påminn så här ofta medan ett larm om garaget pågår
 
 [energy]
 # Ditt elpris i kronor per kWh, allt inräknat (elhandel, elnät, skatt och moms). 0 = visa ingen kostnad.
@@ -65,5 +67,5 @@ starts_per_day = 30
 defrosts_per_day = 30
 # Påminn om filtret när luftflödet, räknat per procent fläktfart, har sjunkit så här mycket. 0 = av.
 filter_drop_percent = 15
-# Minsta tid mellan två likadana larm (minuter)
+# Minsta tid mellan två likadana larm (minuter). Garagets larm har en egen tid under [garage].
 repeat_minutes = 120

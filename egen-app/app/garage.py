@@ -60,14 +60,13 @@ class Garage:
         return r.json()
 
     async def _read(self, host: str) -> dict[int, float | None]:
-        """Givarna på en modul. Pill visar dem bara i GetComponents, uppdelat på sidor. Finns de inte där
-        provas GetStatus, där andra Shelly-moduler har sina givare."""
+        """Givarna på en modul. Pill visar dem i GetComponents men inte i GetStatus. Svaret kan vara
+        uppdelat på sidor. Saknas de där provas GetStatus, som andra Shelly-moduler använder."""
         status: dict = {}
         seen = 0
         try:
             while True:
-                page = await self._call(host, "Shelly.GetComponents", dynamic_only="true", include='["status"]',
-                                        offset=seen)
+                page = await self._call(host, "Shelly.GetComponents", include='["status"]', offset=seen)
                 components = page.get("components") or []
                 status.update({c["key"]: c.get("status") or {} for c in components})
                 seen += len(components)

@@ -89,7 +89,7 @@ Värdena skickas aldrig till pumpen.
 3. Fyll i `air_host` och `floor_host` under `[garage]` i `config.toml` och starta om appen.
 4. Håll i en av rörgivarna en stund och se vilket värde som stiger. Är framledning och retur ombytta,
    sätt `supply_id` och `return_id`. Givarnas nummer syns som `temperature:<nummer>` på
-   `http://<modulens-ip>/rpc/Shelly.GetComponents?dynamic_only=true&include=["status"]`.
+   `http://<modulens-ip>/rpc/Shelly.GetComponents?include=["status"]`.
 5. Prova larmet: sätt `warn_c` över garagets temperatur och `delay_minutes = 1`, starta om, vänta på notisen
    och ställ tillbaka.
 

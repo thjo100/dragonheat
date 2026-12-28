@@ -112,16 +112,17 @@ async def main():
 
 async def shelly(temps: dict[int, float], reader, writer):
     """En Shelly Pill med DS18B20-givare. Som på en riktig modul saknas givarna i GetStatus, och
-    GetComponents delar upp dem på sidor (här en givare per sida)."""
+    GetComponents delar upp dem på sidor (här tre delar per sida)."""
     try:
         request = urlsplit((await reader.readuntil(b"\r\n\r\n")).split()[1].decode())
         if request.path == "/rpc/Shelly.GetComponents":
             offset = int(parse_qs(request.query).get("offset", ["0"])[0])
-            components = []
-            for i, t in list(temps.items())[offset:offset + 1]:
+            components = [{"key": "pill", "status": {}}, {"key": "sys", "status": {"uptime": 1000}}]
+            for i, t in temps.items():
                 t = round(t + random.uniform(-0.1, 0.1), 1)
                 components.append({"key": f"temperature:{i}", "status": {"id": i, "tC": t, "tF": round(t * 1.8 + 32, 1)}})
-            answer = {"components": components, "cfg_rev": 17, "offset": offset, "total": len(temps)}
+            answer = {"components": components, "cfg_rev": 17, "offset": offset, "total": len(components)}
+            answer["components"] = components[offset:offset + 3]
         else:
             answer = {"pill": {}, "sys": {"uptime": 1000}}
         body = json.dumps(answer).encode()

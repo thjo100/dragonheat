@@ -20,13 +20,15 @@ class Recorder:
         self.sent.append((title, priority, message))
 
 
-# Så här svarar en riktig Shelly Pill på Shelly.GetStatus fast givarna är inkopplade (förkortat)
+# Från två riktiga Shelly Pill med givarna inkopplade, 2026-12-28 (förkortat). GetStatus saknar givarna,
+# GetComponents har dem bland de andra delarna.
 PILL_STATUS = {"ble": {}, "bthome": {}, "cloud": {"connected": True}, "pill": {}, "sys": {"uptime": 1851},
                "wifi": {"status": "got ip"}, "ws": {"connected": False}}
 
 
 class Rig:
     old_module = False
+    page_size = 100
 
     def __init__(self, monkeypatch, **cfg):
         self.now, self.air, self.floor = 1_000_000.0, 16.0, (28.0, 23.0)
@@ -51,8 +53,9 @@ class Rig:
             return httpx.Response(200, json=PILL_STATUS)
         assert request.url.params["include"] == '["status"]'
         offset = int(request.url.params["offset"])
-        page = [{"key": k, "status": v} for k, v in status.items()][offset:offset + 1]
-        return httpx.Response(200, json={"components": page, "cfg_rev": 17, "offset": offset, "total": len(status)})
+        parts = [{"key": k, "status": v} for k, v in sorted((PILL_STATUS | status).items())]
+        page = parts[offset:offset + self.page_size]
+        return httpx.Response(200, json={"components": page, "cfg_rev": 17, "offset": offset, "total": len(parts)})
 
     def run(self, minutes, **values):
         self.__dict__.update(values)
@@ -114,8 +117,9 @@ def test_sensors_can_be_swapped(monkeypatch):
     assert rig.garage.current("garage_supply") == 28.0
 
 
-def test_sensors_are_found_page_by_page(rig):
-    rig.run(1)
+@pytest.mark.parametrize("page_size", [100, 4, 1])
+def test_sensors_are_found_on_a_real_pill(rig, page_size):
+    rig.run(1, page_size=page_size)
     assert rig.garage.found == {"port": {200: 16.0}, "shunt": {200: 28.0, 201: 23.0}}
 
 

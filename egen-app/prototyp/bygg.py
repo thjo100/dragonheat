@@ -21,10 +21,14 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
 from app import __version__, guide  # noqa: E402
+from app.add_rule import STOP_REGISTER, AddRule  # noqa: E402
+from app.alerts import AlertEngine  # noqa: E402
 from app.config import Config  # noqa: E402
 from app.energy import EnergyMeter  # noqa: E402
+from app.garage import Garage  # noqa: E402
 from app.garage_limits import describe  # noqa: E402
 from app.registers import DASHBOARD, PRIORITY_SV, SETTINGS, load_registers  # noqa: E402
+from app.store import Store  # noqa: E402
 from simulator import BASE  # noqa: E402
 
 PRICE = 1.6
@@ -93,6 +97,10 @@ def status(now: float, hist: dict, regs: dict, today: dict) -> dict:
     values["priority"]["text"] = PRIORITY_SV["30"]
     kw = 13.1 / 60 * 4.19 * 5.1
     air = hist["garage_air"]
+    config, store = Config(host=""), Store(":memory:")
+    engine = AlertEngine(config, store, None)
+    rule = AddRule(None, regs[STOP_REGISTER], store, engine, Garage(config, engine))
+    rule.reason = "Regeln är av."
     return {
         "values": values, "updated": now, "online": True, "error": None, "missing": [], "reason": "Går",
         "full_speed": False, "cop_total": 2.91, "filter_drop": 3,
@@ -105,6 +113,7 @@ def status(now: float, hist: dict, regs: dict, today: dict) -> dict:
                         for k in ("garage_air", "garage_supply", "garage_return")},
             "heat_reaches_floor": True, "found": {}, "lowest_24h": round(min(v for _, v in air), 1),
             "warn_c": 10, "critical_c": 5, "delay_minutes": 30, "settings": describe(Config(host=""))},
+        "add_rule": rule.summary(),
         "word_order": "low_first", "write_enabled": True, "poll_seconds": 30,
         "settings": [{**s, **regs[DASHBOARD[s["key"]]].to_dict()} for s in SETTINGS],
     }

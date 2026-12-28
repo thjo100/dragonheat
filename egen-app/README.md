@@ -40,6 +40,7 @@ av en löst säkring. Flera larm täcker varandra:
 | **Lågt varmvatten** | Varmvatten topp under 35 °C. |
 | **Frysrisk i garaget** | Luften vid porten har varit under 5 °C i 30 minuter. Kräver Shelly-modulen, se *Garaget*. |
 | **Kallt i garaget** | Samma givare, under 10 °C i 30 minuter. |
+| **Elpatronen går inte att släppa på** | Regeln som stoppar elpatronen vill tillåta den, men pumpen har sagt nej tre gånger i rad. |
 | **Garagets givare svarar inte** | En givare har varit tyst i 15 minuter, till exempel vid strömavbrott i garaget. |
 | **Dags att titta på luftfiltret** | Information. Luftflödet, räknat per procent fläktfart, har de senaste tre dygnen varit minst 15 % lägre än det bästa dygnet. |
 | **Eltillsatsen går** | Syns under Händelser. Notis bara med `notify_add_heat = true`, eftersom det är normalt vid kyla. |
@@ -218,6 +219,24 @@ Skrivning är avstängd tills du gör två saker: sätter `write_password` i `co
 fel värden i de mer avancerade registren kan påverka driften. Ändra en sak i taget och skriv upp vad
 det var innan.
 
+## Stoppa elpatronen när det är varmt inne
+
+Under *Styrning* finns en regel som stoppar elpatronen för värme när rumsgivaren visar att huset är varmt nog.
+Den är avstängd från början. Kompressorn går som vanligt.
+
+- **Så gör den:** den sänker *Stopp av tillsats* (register 40186, meny 7.1.10.2) till regelns köldgräns, −15 °C från
+  början. Pumpen låter bara elpatronen gå när medeltemperaturen ute är under det värdet. När elpatronen ska få gå
+  igen skrivs ditt eget värde tillbaka, det som stod i pumpen innan. Fabriksvärdet är 10 °C. Regeln höjer aldrig
+  över ditt eget värde: står det på −5 °C håller pumpen elpatronen stoppad över −5 °C i medeltal, även om garaget är kallt.
+- **Bara i driftläge Auto.** *Tillåt tillsats* (40181) hör till läget Manuellt och används inte.
+- **Elpatronen får alltid gå** när det är kallare ute än köldgränsen, när garaget är för kallt, när pumpen eller
+  garaget larmar och när ett värde saknas. Utan givare vid garagets port gör regeln därför ingenting.
+- **Slå på elpatronen för hand:** höj *Stopp av tillsats* i pumpens meny 7.1.10.2, till exempel till 10 °C. Regeln
+  märker det och stänger av sig.
+- **Om datorn dör** medan elpatronen är stoppad ligger −15 °C kvar i pumpen. Den släpper då på elpatronen först när
+  medeltemperaturen ute, normalt över 24 timmar, är under −15 °C. Heartbeat säger till om datorn dör, så slå på den.
+- **Inte kontrollerat på en riktig pump:** om stoppet också gäller varmvattnet, till exempel höjningen mot legionella.
+
 ## Prova utan pump
 
 Det finns en simulerad S735 för att testa appen och larmen:
@@ -282,6 +301,7 @@ app/alerts.py         larmregler, ntfy och heartbeat
 app/energy.py         el per timme och dygn, COP
 app/garage.py         garagets givare och fryslarm
 app/garage_limits.py  garagets larmgränser, som ändras i appen
+app/add_rule.py       regeln som stoppar elpatronen när det är varmt inne
 app/guide.py          förklaringar, normalvärden, bedömning och texterna om notiser
 app/airflow.py        påminnelse om luftfiltret
 app/store.py          historik i SQLite

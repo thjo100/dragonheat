@@ -84,7 +84,7 @@ ENTRIES = [
           "Vanlig elvärme som hjälper till när kompressorn inte räcker. Den ger bara en kWh värme per kWh el.",
           "Av när det är mildare än ungefär −5 °C. Hos dig hjälpte den till med 2 kW vid −11 °C, och det är väntat.", "egen",
           less="Elda, håll garaget svalare eller sänk kurvan ett steg. Du kan också sänka Max eltillsats, men stäng inte "
-               "av den helt på vintern.",
+               "av den helt på vintern. Under Styrning finns en regel som stoppar elpatronen när det redan är varmt inne.",
           fix=["Går den i milt väder: se att kompressorn går och att luftflödet är normalt.",
                "En kort stund då och då är normalt när pumpen värmer varmvattnet extra mot legionella."],
           setting="max_add_heat"),
@@ -199,6 +199,10 @@ def notices(cfg: Config) -> list[dict]:
         n("garage_freeze", "critical", "Frysrisk i garaget",
           f"Under {g(cfg.garage_critical_c)} °C vid porten i {g(cfg.garage_delay_minutes)} minuter.",
           "Stäng porten.", "Ställ dit en extra värmekälla.", "Se om pumpen går och om röret till golvet är varmt."),
+        n("add_rule_stuck", "critical", "Elpatronen går inte att släppa på",
+          "När regeln vill tillåta elpatronen och pumpen har sagt nej tre gånger i rad.",
+          "Gå till pumpens meny 7.1.10.2 och höj Stopp av tillsats, till exempel till 10 °C.",
+          "Se att Endast läsning av Modbus är av i meny 7.5.9.", "Håll koll på garaget."),
         n("start_failed", "warning", "Kompressorn startar inte",
           f"Pumpen vill starta men kompressorn står still i {cfg.start_fail_minutes} minuter.", fuse,
           "Se om pumpens skärm visar ett larm."),
@@ -232,6 +236,9 @@ def notices(cfg: Config) -> list[dict]:
         n("add_mild", "info", "Elpatronen gick mycket fast det var milt",
           f"Minst {g(cfg.add_mild_kwh)} kWh på ett dygn som var varmare än {g(MILD_C)} °C i snitt.",
           "Titta på luftflödet och filtret.", "Se att driftläget är Auto.", "Sänk kurvan ett steg om det är varmt nog inne."),
+        n("add_rule_no_effect", "info", "Elpatronen går trots regeln",
+          "Elpatronen har värmt huset i 30 minuter fast regeln har stoppat den.",
+          "Se att driftläget är Auto.", "Stäng av regeln under Styrning. Den gör ingen nytta om pumpen inte följer den."),
         n("cop_low", "info", "Låg COP igår", f"Under {g(COP_LOW, 1)} ett dygn som var varmare än −10 °C.",
           "Titta på luftflödet och filtret.", "Händer det flera dygn i rad: be installatören titta på pumpen."),
         n("many_starts", "info", "Kompressorn startade ofta igår", f"Minst {cfg.starts_per_day} starter på ett dygn.",
@@ -258,7 +265,8 @@ def build(cfg: Config, values: dict | None = None) -> dict:
             "by_hand": BY_HAND}
 
 
-def health(cfg: Config, v: dict, day: dict | None = None, garage_air: float | None = None) -> dict[str, dict]:
+def health(cfg: Config, v: dict, day: dict | None = None, garage_air: float | None = None,
+           add_stopped: bool = False) -> dict[str, dict]:
     """Bedömer värdena just nu. ok = normalt, watch = håll koll, bad = gör något. Saknat värde bedöms inte."""
     def g(k):
         return (v.get(k) or {}).get("value")
@@ -275,7 +283,9 @@ def health(cfg: Config, v: dict, day: dict | None = None, garage_air: float | No
     dm = g("degree_minutes")
     if dm is not None:
         limit = -(START_COMPRESSOR_DM + (g("start_add_dm") or 400))
-        if dm < cfg.dm_deep:
+        if add_stopped and dm < limit:
+            put("degree_minutes", "watch", "Underskott, men huset är varmt och elpatronen stoppad av din regel")
+        elif dm < cfg.dm_deep:
             put("degree_minutes", "bad", "Stort underskott på värme")
         elif dm < limit:
             put("degree_minutes", "watch", "Elpatronen får hjälpa till")

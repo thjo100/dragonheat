@@ -23,7 +23,7 @@ def judge(day=None, garage=None, **change):
 
 
 def test_every_notice_the_app_can_send_is_explained():
-    code = "".join((ROOT / f"app/{f}.py").read_text() for f in ("alerts", "garage"))
+    code = "".join((ROOT / f"app/{f}.py").read_text() for f in ("alerts", "garage", "add_rule"))
     sent = set(re.findall(r'\.set\(\s*"(\w+)"', code))
     assert len(sent) > 15
     assert sent == {n["code"] for n in guide.notices(CFG)}

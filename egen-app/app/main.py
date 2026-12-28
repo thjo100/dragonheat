@@ -15,6 +15,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import __version__, guide
+from .add_rule import DEFAULTS as RULE_KEYS
+from .add_rule import STOP_REGISTER, AddRule
 from .airflow import daily_ratio, drop_percent
 from .alerts import DEFROST_ALARM, AlertEngine, Notifier
 from .config import load_config
@@ -40,6 +42,7 @@ notifier = Notifier(cfg)
 engine = AlertEngine(cfg, store, notifier)
 garage = Garage(cfg, engine)
 GARAGE_KEYS = [s[0] for s in garage.sensors]
+add_rule = AddRule(pump, REGS[STOP_REGISTER], store, engine, garage)
 
 class CompressorTracker:
     """Håller koll på när kompressorn startar och stannar."""
@@ -183,6 +186,7 @@ async def poll_once() -> None:
     samples["compressor_on"] = 1 if on else 0
     store.add_samples(samples)
     await engine.evaluate(values)
+    await add_rule.step(values)
 
 
 async def poller() -> None:
@@ -245,6 +249,12 @@ async def lifespan(_app: FastAPI):
     yield
     for task in tasks:
         task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
+    pump.close()  # en avbruten fråga kan ha lämnat ett halvt svar på linjen
+    try:
+        await asyncio.wait_for(add_rule.shutdown(), 6)  # Docker väntar tio sekunder
+    except TimeoutError:
+        log.warning("Hann inte släppa på elpatronen innan appen stängdes")
     pump.close()
 
 
@@ -275,10 +285,11 @@ async def status():
         **state,
         "version": __version__,
         "commit": COMMIT,
-        "health": guide.health(cfg, state["values"], energy.day(date.today()), garage.current("garage_air")) if state["online"] else {},
+        "health": guide.health(cfg, state["values"], energy.day(date.today()), garage.current("garage_air"), engine.add_stopped) if state["online"] else {},
         "alerts": [a.__dict__ for a in engine.active.values()],
         "compressor": comp.summary(),
         "garage": {**garage.summary(), "lowest_24h": store.lowest("garage_air")} if garage.enabled else None,
+        "add_rule": add_rule.summary(),
         "word_order": pump.word_order,
         "write_enabled": bool(cfg.write_password),
         "settings": [
@@ -376,6 +387,25 @@ async def write_garage_limit(key: str, body: WriteBody, request: Request):
         raise HTTPException(400, str(exc)) from exc
     garage.limits_changed()
     note_change(f"{setting['group']}, {setting['label'].lower()}: {setting['now']:g} -> {value:g} {setting['unit']}", request)
+    return {"ok": True, "value": value}
+
+
+@app.post("/api/add-rule/{key}")
+async def write_add_rule(key: str, body: WriteBody, request: Request):
+    """Regeln för elpatronen. Den ändrar pumpen direkt om det behövs, annars vid nästa avläsning."""
+    check_password(body)
+    if key not in RULE_KEYS:
+        raise HTTPException(404, "Okänd inställning")
+    try:
+        setting, value = add_rule.change(key, body.value)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+    def text(v):
+        return setting["options"][str(v)] if "options" in setting else f"{v:g} {setting['unit']}"
+    note_change(f"{setting['group']}, {setting['label'].lower()}: {text(setting['now'])} -> {text(value)}", request)
+    if state["online"]:
+        await add_rule.step(state["values"])
     return {"ok": True, "value": value}
 
 
